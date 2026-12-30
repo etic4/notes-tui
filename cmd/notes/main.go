@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"syscall"
 
+	"notes-tui/internal/search"
 	"notes-tui/internal/tui"
 )
 
@@ -39,7 +40,7 @@ func run() error {
 	// SIGHUP est envoyé quand la fenêtre du terminal se ferme.
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGHUP, syscall.SIGTERM)
 	defer stop()
-	return tui.Run(ctx, files)
+	return tui.Run(ctx, files, search.Engine{})
 }
 
 // defaultDataDirectory suit l'usage de Linux : XDG_DATA_HOME s'il est défini,

@@ -79,6 +79,34 @@ func (library *Library) Note(ctx context.Context, id NoteID) (Note, error) {
 	return library.repository.LoadNote(ctx, id)
 }
 
+// noteBatchSize est le nombre de notes chargées à la fois par EachNote.
+const noteBatchSize = 500
+
+// EachNote présente une à une les notes complètes d'un carnet, ou de tous si
+// l'identifiant vaut zéro. Un seul lot est en mémoire à la fois, et le
+// stockage reste disponible entre deux lots.
+func (library *Library) EachNote(ctx context.Context, notebookID NotebookID, visit func(Note) error) error {
+	query := NoteBatchQuery{NotebookID: notebookID, Limit: noteBatchSize}
+	for {
+		notes, err := library.repository.LoadNoteBatch(ctx, query)
+		if err != nil {
+			return err
+		}
+		for _, note := range notes {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if err := visit(note); err != nil {
+				return err
+			}
+		}
+		if len(notes) < query.Limit {
+			return nil
+		}
+		query.After = notes[len(notes)-1].ID
+	}
+}
+
 // CreateNote crée une note vide dans un carnet.
 func (library *Library) CreateNote(ctx context.Context, notebookID NotebookID, title string) (NoteID, error) {
 	title = cleanName(title)

@@ -38,9 +38,18 @@ type closer interface {
 	SaveBeforeClosing() error
 }
 
+// worker est un écran qui travaille en arrière-plan tant qu'il est affiché.
+type worker interface {
+	// Resume est appelé quand l'écran apparaît, Pause quand il disparaît ou
+	// que l'application se ferme.
+	Resume() tea.Cmd
+	Pause()
+}
+
 // application relie Bubble Tea à l'écran en cours.
 type application struct {
 	vault   Vault
+	engine  core.SearchEngine
 	library *core.Library
 	current screen
 	width   int
@@ -53,8 +62,8 @@ type libraryOpenedMsg struct {
 }
 
 // Run affiche l'application jusqu'à ce que l'utilisateur la quitte.
-func Run(ctx context.Context, vault Vault) error {
-	app := newApplication(vault)
+func Run(ctx context.Context, vault Vault, engine core.SearchEngine) error {
+	app := newApplication(vault, engine)
 	_, runError := tea.NewProgram(app, tea.WithContext(ctx)).Run()
 
 	// Si le terminal a été fermé brutalement, le texte en cours est encore
@@ -68,8 +77,8 @@ func Run(ctx context.Context, vault Vault) error {
 	return errors.Join(runError, closeError)
 }
 
-func newApplication(vault Vault) *application {
-	app := &application{vault: vault}
+func newApplication(vault Vault, engine core.SearchEngine) *application {
+	app := &application{vault: vault, engine: engine}
 	if vault.Exists() {
 		app.current = newUnlockForm(vault)
 	} else {
@@ -79,6 +88,10 @@ func newApplication(vault Vault) *application {
 }
 
 func (app *application) close() error {
+	// Une recherche doit avoir cessé de lire la base avant sa fermeture.
+	if working, isWorking := app.current.(worker); isWorking {
+		working.Pause()
+	}
 	var saveError error
 	if editing, needsSaving := app.current.(closer); needsSaving {
 		saveError = editing.SaveBeforeClosing()
@@ -102,8 +115,7 @@ func (app *application) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 
 	case libraryOpenedMsg:
 		app.library = message.library
-		app.show(newBrowser(app.library, app.vault))
-		return app, nil
+		return app, app.show(newBrowser(app.library, app.vault, app.engine))
 
 	case tea.KeyPressMsg:
 		if message.String() == "ctrl+c" {
@@ -113,7 +125,7 @@ func (app *application) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 
 	next, command := app.current.Update(message)
 	if next != app.current {
-		app.show(next)
+		command = tea.Batch(command, app.show(next))
 	}
 	return app, command
 }
@@ -128,9 +140,16 @@ func (app *application) quitSafely() (tea.Model, tea.Cmd) {
 	return app, tea.Quit
 }
 
-func (app *application) show(next screen) {
+func (app *application) show(next screen) tea.Cmd {
+	if working, isWorking := app.current.(worker); isWorking {
+		working.Pause()
+	}
 	app.current = next
 	app.current.Resize(app.width, app.height)
+	if working, isWorking := app.current.(worker); isWorking {
+		return working.Resume()
+	}
+	return nil
 }
 
 func (app *application) View() tea.View {

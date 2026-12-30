@@ -7,15 +7,18 @@ import (
 )
 
 // level indique où l'on se trouve : dans la liste des carnets, dans les notes
-// d'un carnet, ou dans la lecture d'une note.
+// d'un carnet, dans la lecture d'une note, ou dans une recherche.
 type level int
 
 const (
 	levelNotebooks level = iota
 	levelNotes
 	levelReader
+	levelSearch
 )
 
+// everyLevel réunit les écrans du navigateur. Pendant une recherche, les
+// lettres servent à écrire : elle a ses propres touches.
 var everyLevel = []level{levelNotebooks, levelNotes, levelReader}
 
 // action relie des touches à un effet. L'aide et la dernière ligne de
@@ -26,7 +29,9 @@ type action struct {
 	description string   // Texte de l'aide.
 	hint        string   // Texte de la dernière ligne. Vide : non montrée.
 	levels      []level
+	// run agit dans le navigateur, runInSearch dans une recherche.
 	run         func(*browser) (screen, tea.Cmd)
+	runInSearch func(*searchScreen) (screen, tea.Cmd)
 }
 
 // actionRegistry contient toutes les actions disponibles. C'est ici qu'un
@@ -106,12 +111,40 @@ func defaultActions() *actionRegistry {
 
 		action{keys: []string{"P"}, displayKeys: "P", description: "Changer de phrase de passe", levels: notebooksOnly,
 			run: (*browser).changePassphrase},
-		action{keys: []string{"?"}, displayKeys: "?", description: "Afficher cette aide", hint: "aide", levels: everyLevel,
+		action{keys: []string{"/"}, displayKeys: "/", description: "Chercher", hint: "chercher", levels: everyLevel,
+			run: (*browser).search},
+		action{keys: []string{"?", "f1"}, displayKeys: "? F1", description: "Afficher cette aide", hint: "aide", levels: everyLevel,
 			run: (*browser).showHelp},
 		action{keys: []string{"q"}, displayKeys: "q", description: "Quitter", hint: "quitter", levels: notebooksOnly,
 			run: (*browser).quit},
 		action{keys: []string{"q"}, displayKeys: "q", description: "Quitter", levels: insideNotebook,
 			run: (*browser).quit},
 	)
+	registry.register(searchActions()...)
 	return registry
+}
+
+// searchActions décrit les touches d'une recherche.
+func searchActions() []action {
+	searchOnly := []level{levelSearch}
+	return []action{
+		{keys: []string{"up"}, displayKeys: "↑", description: "Résultat précédent", levels: searchOnly,
+			runInSearch: func(s *searchScreen) (screen, tea.Cmd) { return s.move(-1) }},
+		{keys: []string{"down"}, displayKeys: "↓", description: "Résultat suivant", levels: searchOnly,
+			runInSearch: func(s *searchScreen) (screen, tea.Cmd) { return s.move(+1) }},
+		{keys: []string{"pgup"}, displayKeys: "Page ↑", description: "Monter d'une page", levels: searchOnly,
+			runInSearch: func(s *searchScreen) (screen, tea.Cmd) { return s.move(-s.pageSize()) }},
+		{keys: []string{"pgdown"}, displayKeys: "Page ↓", description: "Descendre d'une page", levels: searchOnly,
+			runInSearch: func(s *searchScreen) (screen, tea.Cmd) { return s.move(+s.pageSize()) }},
+		{keys: []string{"enter"}, displayKeys: "Entrée", description: "Lire la note", hint: "lire", levels: searchOnly,
+			runInSearch: (*searchScreen).read},
+		{keys: []string{"tab"}, displayKeys: "Tab", description: "Ce carnet ou tous les carnets", hint: "carnets", levels: searchOnly,
+			runInSearch: (*searchScreen).changeScope},
+		{keys: []string{"ctrl+t"}, displayKeys: "Ctrl+T", description: "Recherche floue, exacte ou exacte stricte", hint: "mode", levels: searchOnly,
+			runInSearch: (*searchScreen).changeMode},
+		{keys: []string{"f1"}, displayKeys: "F1", description: "Afficher cette aide", hint: "aide", levels: searchOnly,
+			runInSearch: (*searchScreen).showHelp},
+		{keys: []string{"esc"}, displayKeys: "Échap", description: "Quitter la recherche", hint: "retour", levels: searchOnly,
+			runInSearch: (*searchScreen).goBack},
+	}
 }

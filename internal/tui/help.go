@@ -6,18 +6,18 @@ import (
 
 // helpScreen montre les touches utilisables là où l'on se trouvait.
 type helpScreen struct {
-	back          *browser
+	back          screen
 	lines         []string
 	selected      selection
 	width, height int
 }
 
-func newHelpScreen(back *browser) *helpScreen {
+func newHelpScreen(back screen, actions *actionRegistry, current level) *helpScreen {
 	const keyColumnWidth = 10
 	help := &helpScreen{back: back}
-	for _, item := range back.actions.actions {
+	for _, item := range actions.actions {
 		for _, availableLevel := range item.levels {
-			if availableLevel == back.level {
+			if availableLevel == current {
 				key := styleKey.Render(fit(item.displayKeys, keyColumnWidth))
 				help.lines = append(help.lines, key+item.description)
 			}
@@ -42,7 +42,7 @@ func (help *helpScreen) Update(message tea.Msg) (screen, tea.Cmd) {
 		help.selected.moveTo(help.selected.index - 1)
 	case "down", "j":
 		help.selected.moveTo(help.selected.index + 1)
-	case "esc", "?", "q", "enter":
+	case "esc", "?", "f1", "q", "enter":
 		return help.back, nil
 	}
 	return help, nil

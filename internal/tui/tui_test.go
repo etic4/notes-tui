@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"notes-tui/internal/core"
+	"notes-tui/internal/search"
 	"notes-tui/internal/storage"
 )
 
@@ -59,7 +60,7 @@ type terminal struct {
 
 func newTerminal(t *testing.T, width, height int) *terminal {
 	vault := &fakeVault{t: t, path: filepath.Join(t.TempDir(), "notes.db"), passphrase: "phrase de test"}
-	term := &terminal{t: t, app: newApplication(vault)}
+	term := &terminal{t: t, app: newApplication(vault, search.Engine{})}
 	t.Cleanup(func() { term.app.close() })
 	term.resize(width, height)
 	term.typeText("phrase de test")
@@ -78,6 +79,9 @@ var specialKeys = map[string]tea.KeyPressMsg{
 	"down":   {Code: tea.KeyDown},
 	"ctrl+q": {Code: 'q', Mod: tea.ModCtrl},
 	"ctrl+c": {Code: 'c', Mod: tea.ModCtrl},
+	"ctrl+t": {Code: 't', Mod: tea.ModCtrl},
+	"tab":    {Code: tea.KeyTab},
+	"f1":     {Code: tea.KeyF1},
 }
 
 func (term *terminal) press(keys ...string) {
@@ -146,7 +150,7 @@ func (term *terminal) createNotebook(name string) {
 func TestWrongPassphraseCanBeRetried(t *testing.T) {
 	term := newTerminal(t, 80, 24)
 	vault := term.app.vault
-	other := &terminal{t: t, app: newApplication(vault)}
+	other := &terminal{t: t, app: newApplication(vault, search.Engine{})}
 	defer other.app.close()
 	other.resize(80, 24)
 	other.typeText("mauvaise phrase")
@@ -160,7 +164,7 @@ func TestWrongPassphraseCanBeRetried(t *testing.T) {
 
 func TestFirstLaunchChecksThePassphrase(t *testing.T) {
 	vault := &fakeVault{t: t, path: filepath.Join(t.TempDir(), "notes.db")}
-	term := &terminal{t: t, app: newApplication(vault)}
+	term := &terminal{t: t, app: newApplication(vault, search.Engine{})}
 	defer term.app.close()
 	term.resize(80, 24)
 	term.expect("Bienvenue", "Confirmation")
@@ -349,5 +353,18 @@ func TestEveryScreenFitsTheTerminal(t *testing.T) {
 		check("éditeur")
 		term.press("esc", "esc", "esc", "P")
 		check("phrase de passe")
+		term.press("esc", "/")
+		check("recherche vide")
+		term.search("mot 日本")
+		check("recherche")
+		term.press("f1")
+		check("aide de la recherche")
+		term.press("esc")
+		term.finishSearch()
+		term.press("enter")
+		check("lecture depuis la recherche")
+		term.press("esc")
+		term.search("introuvable")
+		check("recherche sans résultat")
 	}
 }

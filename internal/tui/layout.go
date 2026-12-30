@@ -16,6 +16,7 @@ type frame struct {
 	width, height int
 	headerLeft    string
 	headerRight   string
+	top           []string // Lignes placées au-dessus des colonnes.
 	left          []string
 	leftWidth     int // Zéro quand il n'y a qu'une colonne.
 	right         []string
@@ -35,13 +36,25 @@ func listWidth(width int) int {
 	return min(44, width*2/5)
 }
 
+// previewTextWidth renvoie la largeur du texte d'une note : celle de la
+// colonne de droite, ou de tout l'écran s'il est étroit.
+func previewTextWidth(width int) int {
+	if width >= narrowWidth {
+		width -= listWidth(width) + 1
+	}
+	return max(1, width-2)
+}
+
 // render assemble l'écran, ligne par ligne.
 func (content frame) render() string {
 	hasTwoColumns := content.leftWidth > 0
-	rows := bodyHeight(content.height)
+	rows := max(1, bodyHeight(content.height)-len(content.top))
 	lines := make([]string, 0, content.height)
 
 	lines = append(lines, fitBetween(margin+content.headerLeft, content.headerRight+margin, content.width))
+	for _, line := range content.top {
+		lines = append(lines, fit(line, content.width))
+	}
 	lines = append(lines, content.rule("┬"))
 	for row := range rows {
 		if !hasTwoColumns {

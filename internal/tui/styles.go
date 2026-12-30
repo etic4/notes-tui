@@ -9,6 +9,7 @@ var (
 	styleFaint    = lipgloss.NewStyle().Faint(true)
 	styleSelected = lipgloss.NewStyle().Reverse(true)
 	styleInactive = lipgloss.NewStyle().Bold(true)
+	styleMatch    = lipgloss.NewStyle().Foreground(lipgloss.Black).Background(lipgloss.Yellow)
 	styleKey      = lipgloss.NewStyle().Foreground(lipgloss.Cyan)
 	styleError    = lipgloss.NewStyle().Foreground(lipgloss.Red)
 	styleSuccess  = lipgloss.NewStyle().Foreground(lipgloss.Green)

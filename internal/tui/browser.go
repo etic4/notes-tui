@@ -13,7 +13,12 @@ import (
 type browser struct {
 	library *core.Library
 	vault   Vault
+	engine  core.SearchEngine
 	actions *actionRegistry
+
+	// openedFrom est la recherche qui a ouvert cette note, s'il y en a une.
+	// On y revient au lieu de revenir à la liste.
+	openedFrom *searchScreen
 
 	level         level
 	notebooks     []core.Notebook
@@ -37,10 +42,11 @@ type browser struct {
 	width, height int
 }
 
-func newBrowser(library *core.Library, vault Vault) *browser {
+func newBrowser(library *core.Library, vault Vault, engine core.SearchEngine) *browser {
 	b := &browser{
 		library:       library,
 		vault:         vault,
+		engine:        engine,
 		actions:       defaultActions(),
 		notebookOrder: core.SortByTitle,
 		noteOrder:     core.SortByDate,
@@ -187,7 +193,14 @@ func (b *browser) refreshNotePreview() {
 	if b.level == levelReader {
 		lineLimit = 0
 	}
-	b.noteLines = b.layoutNote(note, lineLimit)
+	var highlights core.Highlights
+	if b.openedFrom != nil {
+		highlights = b.engine.Highlight(note, b.openedFrom.shownQuery)
+	}
+	width := previewTextWidth(b.width)
+	lines := layoutHeading(note, highlights, width)
+	lines = append(lines, wrapHighlighted(note.Body, highlights.Body, width, lineLimit)...)
+	b.noteLines = indent(lines)
 	b.readerAt.count = max(1, len(b.noteLines)-bodyHeight(b.height)+1)
 	b.readerAt.setHeight(1)
 }
@@ -270,6 +283,9 @@ func (b *browser) open() (screen, tea.Cmd) {
 func (b *browser) goBack() (screen, tea.Cmd) {
 	switch b.level {
 	case levelReader:
+		if b.openedFrom != nil {
+			return b.openedFrom, nil
+		}
 		b.level = levelNotes
 		b.readerAt.moveTo(0)
 		b.refreshPreview()
@@ -384,8 +400,12 @@ func (b *browser) askDeleteNote() (screen, tea.Cmd) {
 	b.question = &confirmDialog{
 		question: fmt.Sprintf("Supprimer « %s » ?", note.Title),
 		accept: func() (screen, tea.Cmd) {
-			if err := b.library.DeleteNote(context.Background(), note); err != nil {
+			err := b.library.DeleteNote(context.Background(), note)
+			if err != nil {
 				b.showError(err)
+			}
+			if b.openedFrom != nil {
+				return b.afterDeletionFromSearch(err)
 			}
 			b.level = levelNotes
 			b.reloadNotes(0)
@@ -444,7 +464,7 @@ func (b *browser) changePassphrase() (screen, tea.Cmd) {
 }
 
 func (b *browser) showHelp() (screen, tea.Cmd) {
-	return newHelpScreen(b), nil
+	return newHelpScreen(b, b.actions, b.level), nil
 }
 
 func (b *browser) quit() (screen, tea.Cmd) {

@@ -75,7 +75,7 @@ func (b *browser) notebookLines(width int) []string {
 		notebook := b.notebooks[index]
 		count := strconv.Itoa(notebook.NoteCount) + margin
 		isSelected := index == b.notebookAt.index
-		lines = append(lines, b.renderRow(margin+notebook.Name, count, width, isSelected))
+		lines = append(lines, renderRow(margin+notebook.Name, count, width, isSelected, false))
 	}
 	return lines
 }
@@ -88,18 +88,18 @@ func (b *browser) noteListLines(width int) []string {
 	first, end := b.noteAt.visibleRange()
 	for index := first; index < end; index++ {
 		isSelected := index == b.noteAt.index
-		lines = append(lines, b.renderRow(noteLabel(b.notes[index]), margin, width, isSelected))
+		lines = append(lines, renderRow(noteLabel(b.notes[index]), margin, width, isSelected, b.level == levelReader))
 	}
 	return lines
 }
 
 // renderRow dessine une ligne de liste. La ligne choisie est en évidence, un
 // peu moins quand on est en train de lire la note.
-func (b *browser) renderRow(left, right string, width int, isSelected bool) string {
+func renderRow(left, right string, width int, isSelected, isReading bool) string {
 	switch {
 	case !isSelected:
 		return fitBetween(left, styleFaint.Render(right), width)
-	case b.level == levelReader:
+	case isReading:
 		return styleInactive.Render(fitBetween(left, right, width))
 	default:
 		return styleSelected.Render(fitBetween(left, right, width))
@@ -126,25 +126,4 @@ func (b *browser) previewLines() []string {
 		return nil
 	}
 	return b.noteLines[min(b.readerAt.index, len(b.noteLines)):]
-}
-
-// layoutNote prépare le titre, la date et le contenu d'une note.
-func (b *browser) layoutNote(note core.Note, lineLimit int) []string {
-	width := b.width
-	if width >= narrowWidth {
-		width -= listWidth(b.width) + 1
-	}
-	textWidth := max(1, width-2)
-
-	details := "Modifiée le " + note.UpdatedAt.Format(dateFormat)
-	if note.Priority != core.PriorityNone {
-		details += " · priorité " + note.Priority.Label()
-	}
-	var lines []string
-	for _, line := range wrapLines(note.Title, textWidth, 0) {
-		lines = append(lines, styleTitle.Render(line))
-	}
-	lines = append(lines, styleFaint.Render(details), "")
-	lines = append(lines, wrapLines(note.Body, textWidth, lineLimit)...)
-	return indent(lines)
 }
