@@ -10,6 +10,7 @@ const (
 	EventNoteCreated     EventKind = "note.created"
 	EventNoteUpdated     EventKind = "note.updated"
 	EventNoteDeleted     EventKind = "note.deleted"
+	EventNotesExported   EventKind = "notes.exported"
 )
 
 // Event décrit un changement. NoteID vaut zéro pour un événement de carnet.
@@ -17,6 +18,10 @@ type Event struct {
 	Kind       EventKind
 	NotebookID NotebookID
 	NoteID     NoteID
+
+	// Pour un export seulement : le dossier et le nombre de fichiers écrits.
+	Directory string
+	FileCount int
 }
 
 // EventHandler réagit à un événement.

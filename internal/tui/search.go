@@ -5,7 +5,6 @@ import (
 	"errors"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"charm.land/bubbles/v2/textinput"
@@ -19,8 +18,7 @@ const typingDelay = 80 * time.Millisecond
 
 // searchScreen cherche des notes pendant la saisie.
 type searchScreen struct {
-	library *core.Library
-	engine  core.SearchEngine
+	*services
 	actions *actionRegistry
 	back    *browser
 
@@ -32,8 +30,7 @@ type searchScreen struct {
 	// La recherche en cours. Chaque recherche a un numéro : un résultat qui
 	// porte un ancien numéro est ignoré.
 	sequence int
-	cancel   context.CancelFunc
-	running  sync.Mutex // Tenu tant qu'une recherche lit la base.
+	task     backgroundTask
 
 	// Les résultats à l'écran, et la saisie qui les a donnés.
 	shownQuery core.SearchQuery
@@ -62,14 +59,12 @@ func newSearchScreen(back *browser) *searchScreen {
 	input.Prompt = ""
 	notebook, _ := back.currentNotebook()
 	return &searchScreen{
-		library:  back.library,
-		engine:   back.engine,
+		services: back.services,
 		actions:  back.actions,
 		back:     back,
 		input:    input,
 		notebook: notebook,
 		isGlobal: back.level == levelNotebooks,
-		cancel:   func() {},
 	}
 }
 
@@ -89,9 +84,7 @@ func (search *searchScreen) Resume() tea.Cmd {
 
 // Pause annule la recherche et attend qu'elle ait cessé de lire la base.
 func (search *searchScreen) Pause() {
-	search.cancel()
-	search.running.Lock()
-	defer search.running.Unlock()
+	search.task.stop()
 }
 
 func (search *searchScreen) Update(message tea.Msg) (screen, tea.Cmd) {
@@ -127,31 +120,21 @@ func (search *searchScreen) query() core.SearchQuery {
 // start annule la recherche précédente et en prépare une autre, qui
 // s'exécutera en arrière-plan.
 func (search *searchScreen) start(delay time.Duration, keepsSelection bool) tea.Cmd {
-	search.cancel()
+	search.task.cancel()
 	search.sequence++
 	query := search.query()
 	if strings.TrimSpace(query.Text) == "" {
 		search.clearResults()
 		return nil
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	search.cancel = cancel
 	finished := searchFinishedMsg{target: search, sequence: search.sequence, query: query, keepsSelection: keepsSelection}
-	return func() tea.Msg {
-		defer cancel()
-		select {
-		case <-time.After(delay):
-		case <-ctx.Done():
-			return nil
-		}
-		search.running.Lock()
-		defer search.running.Unlock()
+	return search.task.begin(delay, func(ctx context.Context) tea.Msg {
 		if ctx.Err() != nil {
 			return nil
 		}
 		finished.results, finished.err = search.engine.Search(ctx, search.library, query)
 		return finished
-	}
+	})
 }
 
 // receive montre un résultat, sauf s'il ne répond plus à la dernière saisie.
@@ -290,5 +273,5 @@ func (search *searchScreen) goBack() (screen, tea.Cmd) {
 }
 
 func (search *searchScreen) showHelp() (screen, tea.Cmd) {
-	return newHelpScreen(search, search.actions, levelSearch, search.back.vault.Location()), nil
+	return newHelpScreen(search, search.actions, levelSearch, search.vault.Location()), nil
 }

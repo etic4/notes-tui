@@ -9,6 +9,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"notes-tui/internal/export"
 	"notes-tui/internal/search"
 	"notes-tui/internal/tui"
 )
@@ -44,5 +45,5 @@ func run() error {
 	// SIGHUP est envoyé quand la fenêtre du terminal se ferme.
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGHUP, syscall.SIGTERM)
 	defer stop()
-	return tui.Run(ctx, files, search.Engine{})
+	return tui.Run(ctx, files, search.Engine{}, export.NewExporter())
 }

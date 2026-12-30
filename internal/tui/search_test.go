@@ -263,32 +263,6 @@ func TestTypingStartsASearch(t *testing.T) {
 	term := newSearchTerminal(t)
 	term.press("/")
 	_, command := term.app.Update(tea.PasteMsg{Content: "café"})
-	term.app.Update(findSearchResult(t, command))
+	term.app.Update(waitForMessage[searchFinishedMsg](t, command))
 	term.expect("2 résultats")
-}
-
-// findSearchResult exécute les commandes groupées jusqu'au résultat attendu.
-func findSearchResult(t *testing.T, command tea.Cmd) tea.Msg {
-	t.Helper()
-	messages := make(chan tea.Msg)
-	var run func(tea.Cmd)
-	run = func(command tea.Cmd) {
-		if command == nil {
-			return
-		}
-		message := command()
-		if group, isGroup := message.(tea.BatchMsg); isGroup {
-			for _, item := range group {
-				go run(item)
-			}
-			return
-		}
-		messages <- message
-	}
-	go run(command)
-	for {
-		if finished, isFinished := (<-messages).(searchFinishedMsg); isFinished {
-			return finished
-		}
-	}
 }

@@ -5,11 +5,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"notes-tui/internal/core"
+	"notes-tui/internal/export"
 	"notes-tui/internal/search"
 	"notes-tui/internal/storage"
 )
@@ -60,7 +62,7 @@ type terminal struct {
 
 func newTerminal(t *testing.T, width, height int) *terminal {
 	vault := &fakeVault{t: t, path: filepath.Join(t.TempDir(), "notes.db"), passphrase: "phrase de test"}
-	term := &terminal{t: t, app: newApplication(vault, search.Engine{})}
+	term := &terminal{t: t, app: newApplication(vault, search.Engine{}, export.NewExporter())}
 	t.Cleanup(func() { term.app.close() })
 	term.resize(width, height)
 	term.typeText("phrase de test")
@@ -100,6 +102,38 @@ func (term *terminal) press(keys ...string) {
 					term.app.Update(message)
 				}
 			}
+		}
+	}
+}
+
+// waitForMessage exécute les commandes groupées jusqu'au message attendu.
+func waitForMessage[T tea.Msg](t *testing.T, command tea.Cmd) T {
+	t.Helper()
+	messages := make(chan tea.Msg, 16)
+	var run func(tea.Cmd)
+	run = func(command tea.Cmd) {
+		if command == nil {
+			return
+		}
+		message := command()
+		if group, isGroup := message.(tea.BatchMsg); isGroup {
+			for _, item := range group {
+				go run(item)
+			}
+			return
+		}
+		messages <- message
+	}
+	go run(command)
+	timeout := time.After(10 * time.Second)
+	for {
+		select {
+		case message := <-messages:
+			if expected, isExpected := message.(T); isExpected {
+				return expected
+			}
+		case <-timeout:
+			t.Fatal("le message attendu n'est pas arrivé")
 		}
 	}
 }
@@ -150,7 +184,7 @@ func (term *terminal) createNotebook(name string) {
 func TestWrongPassphraseCanBeRetried(t *testing.T) {
 	term := newTerminal(t, 80, 24)
 	vault := term.app.vault
-	other := &terminal{t: t, app: newApplication(vault, search.Engine{})}
+	other := &terminal{t: t, app: newApplication(vault, search.Engine{}, export.NewExporter())}
 	defer other.app.close()
 	other.resize(80, 24)
 	other.typeText("mauvaise phrase")
@@ -164,7 +198,7 @@ func TestWrongPassphraseCanBeRetried(t *testing.T) {
 
 func TestFirstLaunchChecksThePassphrase(t *testing.T) {
 	vault := &fakeVault{t: t, path: filepath.Join(t.TempDir(), "notes.db")}
-	term := &terminal{t: t, app: newApplication(vault, search.Engine{})}
+	term := &terminal{t: t, app: newApplication(vault, search.Engine{}, export.NewExporter())}
 	defer term.app.close()
 	term.resize(80, 24)
 	term.expect("Bienvenue", "Confirmation")
@@ -343,12 +377,30 @@ func TestEveryScreenFitsTheTerminal(t *testing.T) {
 				}
 			}
 		}
+		t.Setenv("HOME", t.TempDir())
 		check("vide")
 		term.createNotebook("Un carnet au nom vraiment très long, qui ne tient pas dans la colonne")
 		check("carnets")
+		term.press(" ")
+		check("carnet sélectionné")
+		term.press("x")
+		check("question d'export")
+		term.confirmExport()
+		check("export terminé")
+		term.press("x")
+		term.typeText("/dossier/au/nom/vraiment/très/long/qui/dépasse")
+		check("question d'export, long dossier")
+		term.press("esc")
 		term.press("enter")
 		term.createNote("日本語 et un titre très long qui dépasse largement la colonne", strings.Repeat("mot 日本 ", 60))
 		check("notes")
+		term.press("x")
+		term.confirmExport()
+		term.press("x")
+		term.confirmExport()
+		check("fichiers à remplacer")
+		term.press("n")
+		check("export annulé")
 		term.press("d")
 		check("question")
 		term.press("n", "enter")

@@ -14,7 +14,7 @@ func (b *browser) search() (screen, tea.Cmd) {
 // newReaderFromSearch ouvre une note trouvée par une recherche. C'est un
 // navigateur ordinaire, placé dans le bon carnet et sur la bonne note.
 func newReaderFromSearch(origin *searchScreen, note core.NoteSummary) (*browser, error) {
-	b := newBrowser(origin.library, origin.back.vault, origin.engine)
+	b := newBrowser(origin.services)
 	b.actions = origin.actions
 	b.notebookOrder = origin.back.notebookOrder
 	b.noteOrder = origin.back.noteOrder

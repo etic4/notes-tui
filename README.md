@@ -52,6 +52,8 @@ Cette commande crée `notes/notes`, le programme, et `notes/donnees`, vide. Rela
 | `s` | Changer de tri |
 | `p` | Changer la priorité |
 | `d` | Supprimer, après confirmation |
+| `Espace` | Sélectionner un carnet ou une note pour l'export |
+| `x` | Exporter la sélection, sinon l'élément courant |
 | `/` | Chercher |
 | `P` | Changer de phrase de passe, depuis la liste des carnets |
 | `?` ou `F1` | Afficher l'aide |
@@ -71,6 +73,20 @@ Dans l'éditeur, `Échap` enregistre et ferme, `Ctrl+Q` abandonne les modificati
 
 La liste montre les 100 meilleurs résultats, un par note, et indique combien de notes correspondent. Il n'y a pas d'index : les notes sont relues à chaque recherche, en 0,15 s au plus pour 10 000 notes de 1 300 caractères sur un Core i5-10600.
 
+## Exporter en Markdown
+
+`x` exporte la sélection faite avec `Espace`, sinon le carnet ou la note où l'on se trouve. La dernière ligne demande le dossier de destination, `~/notes-export` au départ.
+
+**Les fichiers exportés sont en clair** : la phrase de passe ne les protège plus.
+
+- Des notes deviennent des fichiers `.md` dans ce dossier. Un carnet devient un sous-dossier.
+- Les noms viennent des titres, sans les caractères que refusent les clés USB. Deux titres identiques donnent `Titre.md` et `Titre (2).md`. Ce numéro suit l'ordre de création dans le carnet : il ne dépend pas de ce qui est exporté.
+- `Tab` ajoute ou retire l'en-tête YAML : titre, carnet, priorité et dates.
+- Si des fichiers existent déjà, une seule question demande s'il faut les remplacer. Les autres fichiers du dossier ne sont jamais touchés.
+- `Échap` interrompt un export en cours. Les fichiers déjà écrits restent, et sont complets.
+
+La sélection ne sert qu'à l'export : supprimer, renommer et changer la priorité n'agissent que sur l'élément courant. Elle se vide avec `Échap`, en quittant la liste, ou après un export réussi.
+
 ## Sécurité et sauvegarde
 
 - Sauvegardez `notes.db` **et** `notes.key`, application fermée. L'un sans l'autre est inutilisable.
@@ -88,9 +104,10 @@ La liste montre les 100 meilleurs résultats, un par note, et indique combien de
 | `internal/vault` | Phrase de passe et `notes.key` |
 | `internal/storage` | Base SQLite chiffrée et migrations |
 | `internal/search` | Recherche floue et exacte, classement |
+| `internal/export` | Noms de fichiers, Markdown et écriture |
 | `internal/tui` | Écrans et touches |
 
-Trois points d'accroche attendent les plugins : `core.EventBus`, qui annonce chaque changement, `core.SearchEngine`, que peut remplacer un autre moteur de recherche, et `actionRegistry` dans `internal/tui/actions.go`, qui relie les touches aux actions.
+Quatre points d'accroche attendent les plugins : `core.EventBus`, qui annonce chaque changement et chaque export, `core.SearchEngine`, que peut remplacer un autre moteur de recherche, `Exporter.Register` dans `internal/export`, qui ajoute un format, et `actionRegistry` dans `internal/tui/actions.go`, qui relie les touches aux actions.
 
 ## Vérifier
 

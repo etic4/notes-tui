@@ -33,8 +33,8 @@ run: build ## Compiler puis lancer l'application
 test: ## Lancer tous les tests
 	go test ./...
 
-bench: ## Mesurer la base et la recherche avec 10 000 notes
-	go test -run '^$$' -bench . ./internal/storage ./internal/search
+bench: ## Mesurer base, recherche et export avec 10 000 notes
+	go test -run '^$$' -bench . ./internal/storage ./internal/search ./internal/export
 
 format: ## Mettre le code en forme
 	gofmt -w cmd internal

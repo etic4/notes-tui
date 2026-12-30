@@ -9,7 +9,9 @@ require (
 	github.com/charmbracelet/x/ansi v0.12.0
 	github.com/ncruces/go-sqlite3 v0.39.1
 	github.com/sahilm/fuzzy v0.1.3
+	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/crypto v0.62.0
+	golang.org/x/sys v0.51.0
 	golang.org/x/text v0.45.0
 )
 
@@ -31,6 +33,5 @@ require (
 	github.com/rivo/uniseg v0.4.8-0.20261110175422-3a370411ca06 // indirect
 	github.com/xo/terminfo v1.0.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
-	golang.org/x/sys v0.51.0 // indirect
 	lukechampine.com/adiantum v1.1.1 // indirect
 )

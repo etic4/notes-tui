@@ -46,14 +46,21 @@ type worker interface {
 	Pause()
 }
 
+// services réunit ce dont les écrans ont besoin pour travailler.
+type services struct {
+	library        *core.Library
+	vault          Vault
+	engine         core.SearchEngine
+	exporter       core.Exporter
+	exportSettings *exportSettings
+}
+
 // application relie Bubble Tea à l'écran en cours.
 type application struct {
-	vault   Vault
-	engine  core.SearchEngine
-	library *core.Library
-	current screen
-	width   int
-	height  int
+	services // library est vide tant que la base est fermée.
+	current  screen
+	width    int
+	height   int
 }
 
 // libraryOpenedMsg annonce que la phrase de passe a ouvert les données.
@@ -62,8 +69,8 @@ type libraryOpenedMsg struct {
 }
 
 // Run affiche l'application jusqu'à ce que l'utilisateur la quitte.
-func Run(ctx context.Context, vault Vault, engine core.SearchEngine) error {
-	app := newApplication(vault, engine)
+func Run(ctx context.Context, vault Vault, engine core.SearchEngine, exporter core.Exporter) error {
+	app := newApplication(vault, engine, exporter)
 	_, runError := tea.NewProgram(app, tea.WithContext(ctx)).Run()
 
 	// Si le terminal a été fermé brutalement, le texte en cours est encore
@@ -77,8 +84,13 @@ func Run(ctx context.Context, vault Vault, engine core.SearchEngine) error {
 	return errors.Join(runError, closeError)
 }
 
-func newApplication(vault Vault, engine core.SearchEngine) *application {
-	app := &application{vault: vault, engine: engine}
+func newApplication(vault Vault, engine core.SearchEngine, exporter core.Exporter) *application {
+	app := &application{services: services{
+		vault:          vault,
+		engine:         engine,
+		exporter:       exporter,
+		exportSettings: defaultExportSettings(),
+	}}
 	if vault.Exists() {
 		app.current = newUnlockForm(vault)
 	} else {
@@ -88,7 +100,7 @@ func newApplication(vault Vault, engine core.SearchEngine) *application {
 }
 
 func (app *application) close() error {
-	// Une recherche doit avoir cessé de lire la base avant sa fermeture.
+	// Une recherche ou un export doit avoir cessé de lire la base avant sa fermeture.
 	if working, isWorking := app.current.(worker); isWorking {
 		working.Pause()
 	}
@@ -115,7 +127,7 @@ func (app *application) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 
 	case libraryOpenedMsg:
 		app.library = message.library
-		return app, app.show(newBrowser(app.library, app.vault, app.engine))
+		return app, app.show(newBrowser(&app.services))
 
 	case tea.KeyPressMsg:
 		if message.String() == "ctrl+c" {

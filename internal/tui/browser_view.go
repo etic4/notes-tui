@@ -34,10 +34,10 @@ func (b *browser) View() string {
 
 func (b *browser) headerTitle() string {
 	if b.level == levelNotebooks {
-		return "Carnets"
+		return b.markedNotebooks.title("Carnets", "sélectionné", "sélectionnés")
 	}
 	notebook, _ := b.currentNotebook()
-	return notebook.Name
+	return b.markedNotes.title(notebook.Name, "sélectionnée", "sélectionnées")
 }
 
 func (b *browser) currentOrder() core.SortOrder {
@@ -53,6 +53,9 @@ func (b *browser) footer() string {
 	}
 	if b.status != "" {
 		return b.status
+	}
+	if b.hasMarks() {
+		return renderHints(b.actions.selectionHints(b.level))
 	}
 	return renderHints(b.actions.hints(b.level))
 }
@@ -75,7 +78,7 @@ func (b *browser) notebookLines(width int) []string {
 		notebook := b.notebooks[index]
 		count := strconv.Itoa(notebook.NoteCount) + margin
 		isSelected := index == b.notebookAt.index
-		lines = append(lines, renderRow(margin+notebook.Name, count, width, isSelected, false))
+		lines = append(lines, renderRow(b.markedNotebooks.symbol(notebook.ID)+notebook.Name, count, width, isSelected, false))
 	}
 	return lines
 }
@@ -87,8 +90,9 @@ func (b *browser) noteListLines(width int) []string {
 	var lines []string
 	first, end := b.noteAt.visibleRange()
 	for index := first; index < end; index++ {
+		note := b.notes[index]
 		isSelected := index == b.noteAt.index
-		lines = append(lines, renderRow(noteLabel(b.notes[index]), margin, width, isSelected, b.level == levelReader))
+		lines = append(lines, renderRow(b.markedNotes.symbol(note.ID)+noteLabel(note), margin, width, isSelected, b.level == levelReader))
 	}
 	return lines
 }
@@ -109,7 +113,7 @@ func renderRow(left, right string, width int, isSelected, isReading bool) string
 // noteLabel place la priorité devant le titre, dans une colonne fixe.
 func noteLabel(note core.NoteSummary) string {
 	marks := strings.Repeat("!", int(note.Priority))
-	return margin + fit(marks, 3) + " " + note.Title
+	return fit(marks, 3) + " " + note.Title
 }
 
 // previewLines dessine la colonne de droite : le début du carnet choisi, ou
@@ -118,7 +122,7 @@ func (b *browser) previewLines() []string {
 	if b.level == levelNotebooks {
 		var lines []string
 		for _, note := range b.notebookPreview {
-			lines = append(lines, styleFaint.Render(noteLabel(note)))
+			lines = append(lines, styleFaint.Render(margin+noteLabel(note)))
 		}
 		return lines
 	}

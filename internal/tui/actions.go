@@ -28,7 +28,9 @@ type action struct {
 	displayKeys string   // Nom montré à l'utilisateur.
 	description string   // Texte de l'aide.
 	hint        string   // Texte de la dernière ligne. Vide : non montrée.
-	levels      []level
+	// selectionHint remplace hint quand des éléments sont sélectionnés.
+	selectionHint string
+	levels        []level
 	// run agit dans le navigateur, runInSearch dans une recherche.
 	run         func(*browser) (screen, tea.Cmd)
 	runInSearch func(*searchScreen) (screen, tea.Cmd)
@@ -65,6 +67,17 @@ func (registry *actionRegistry) hints(current level) []hint {
 	return hints
 }
 
+// selectionHints renvoie les touches à rappeler pendant une sélection.
+func (registry *actionRegistry) selectionHints(current level) []hint {
+	var hints []hint
+	for _, candidate := range registry.actions {
+		if candidate.selectionHint != "" && slices.Contains(candidate.levels, current) {
+			hints = append(hints, hint{key: candidate.displayKeys, label: candidate.selectionHint})
+		}
+	}
+	return hints
+}
+
 // defaultActions décrit toutes les touches de l'application.
 func defaultActions() *actionRegistry {
 	notebooksOnly := []level{levelNotebooks}
@@ -89,8 +102,11 @@ func defaultActions() *actionRegistry {
 
 		action{keys: []string{"enter", "right", "l"}, displayKeys: "Entrée", description: "Ouvrir le carnet ou lire la note", hint: "ouvrir", levels: bothLists,
 			run: (*browser).open},
-		action{keys: []string{"esc", "left", "h"}, displayKeys: "Échap", description: "Revenir en arrière", hint: "retour", levels: insideNotebook,
+		action{keys: []string{"esc", "left", "h"}, displayKeys: "Échap", description: "Vider la sélection, ou revenir en arrière", hint: "retour", selectionHint: "vider la sélection", levels: insideNotebook,
 			run: (*browser).goBack},
+
+		action{keys: []string{"esc"}, displayKeys: "Échap", description: "Vider la sélection", selectionHint: "vider la sélection", levels: notebooksOnly,
+			run: (*browser).unmarkAll},
 
 		action{keys: []string{"n"}, displayKeys: "n", description: "Créer un carnet", hint: "nouveau", levels: notebooksOnly,
 			run: (*browser).askNewNotebook},
@@ -111,6 +127,14 @@ func defaultActions() *actionRegistry {
 
 		action{keys: []string{"P"}, displayKeys: "P", description: "Changer de phrase de passe", levels: notebooksOnly,
 			run: (*browser).changePassphrase},
+		action{keys: []string{"space"}, displayKeys: "Espace", description: "Sélectionner pour l'export", selectionHint: "sélectionner", levels: bothLists,
+			run: (*browser).toggleMark},
+		action{keys: []string{"x"}, displayKeys: "x", description: "Exporter la sélection, sinon le carnet courant", hint: "exporter", selectionHint: "exporter", levels: notebooksOnly,
+			run: (*browser).askExport},
+		action{keys: []string{"x"}, displayKeys: "x", description: "Exporter la sélection, sinon la note courante", selectionHint: "exporter", levels: notesOnly,
+			run: (*browser).askExport},
+		action{keys: []string{"x"}, displayKeys: "x", description: "Exporter la note", hint: "exporter", levels: []level{levelReader},
+			run: (*browser).askExport},
 		action{keys: []string{"/"}, displayKeys: "/", description: "Chercher", hint: "chercher", levels: everyLevel,
 			run: (*browser).search},
 		action{keys: []string{"?", "f1"}, displayKeys: "? F1", description: "Afficher cette aide", hint: "aide", levels: everyLevel,

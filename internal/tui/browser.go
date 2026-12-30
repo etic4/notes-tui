@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -11,9 +12,7 @@ import (
 
 // browser est l'écran principal : les carnets, leurs notes et la lecture.
 type browser struct {
-	library *core.Library
-	vault   Vault
-	engine  core.SearchEngine
+	*services
 	actions *actionRegistry
 
 	// openedFrom est la recherche qui a ouvert cette note, s'il y en a une.
@@ -29,6 +28,10 @@ type browser struct {
 	noteOrder core.SortOrder
 	noteAt    selection
 
+	// Éléments sélectionnés pour l'export.
+	markedNotebooks markSet[core.NotebookID]
+	markedNotes     markSet[core.NoteID]
+
 	// Contenu de la colonne de droite.
 	notebookPreview []core.NoteSummary
 	note            core.Note
@@ -42,14 +45,15 @@ type browser struct {
 	width, height int
 }
 
-func newBrowser(library *core.Library, vault Vault, engine core.SearchEngine) *browser {
+func newBrowser(shared *services) *browser {
 	b := &browser{
-		library:       library,
-		vault:         vault,
-		engine:        engine,
+		services:      shared,
 		actions:       defaultActions(),
 		notebookOrder: core.SortByTitle,
 		noteOrder:     core.SortByDate,
+
+		markedNotebooks: markSet[core.NotebookID]{},
+		markedNotes:     markSet[core.NoteID]{},
 	}
 	b.reloadNotebooks(0)
 	return b
@@ -116,11 +120,14 @@ func (b *browser) reloadNotebooks(selected core.NotebookID) {
 	}
 	b.notebooks = notebooks
 	b.notebookAt.setCount(len(notebooks))
+	existing := make(map[core.NotebookID]bool, len(notebooks))
 	for index, notebook := range notebooks {
+		existing[notebook.ID] = true
 		if notebook.ID == selected {
 			b.notebookAt.moveTo(index)
 		}
 	}
+	b.markedNotebooks.keepOnly(existing)
 	b.refreshPreview()
 }
 
@@ -138,11 +145,14 @@ func (b *browser) reloadNotes(selected core.NoteID) {
 	}
 	b.notes = notes
 	b.noteAt.setCount(len(notes))
+	existing := make(map[core.NoteID]bool, len(notes))
 	for index, note := range notes {
+		existing[note.ID] = true
 		if note.ID == selected {
 			b.noteAt.moveTo(index)
 		}
 	}
+	b.markedNotes.keepOnly(existing)
 	b.refreshPreview()
 }
 
@@ -266,6 +276,7 @@ func (b *browser) open() (screen, tea.Cmd) {
 		if _, exists := b.currentNotebook(); !exists {
 			return b, nil
 		}
+		b.clearMarks()
 		b.level = levelNotes
 		b.noteAt = selection{height: b.noteAt.height}
 		b.reloadNotes(0)
@@ -273,6 +284,7 @@ func (b *browser) open() (screen, tea.Cmd) {
 		if _, exists := b.currentNote(); !exists {
 			return b, nil
 		}
+		b.clearMarks()
 		b.level = levelReader
 		b.readerAt.moveTo(0)
 		b.refreshPreview()
@@ -281,6 +293,9 @@ func (b *browser) open() (screen, tea.Cmd) {
 }
 
 func (b *browser) goBack() (screen, tea.Cmd) {
+	if b.hasMarks() {
+		return b.unmarkAll()
+	}
 	switch b.level {
 	case levelReader:
 		if b.openedFrom != nil {
@@ -380,7 +395,7 @@ func (b *browser) askDeleteNotebook() (screen, tea.Cmd) {
 		return b, nil
 	}
 	b.question = &confirmDialog{
-		question: deleteNotebookQuestion(notebook),
+		question: b.deletionQuestion(deleteNotebookQuestion(notebook)),
 		accept: func() (screen, tea.Cmd) {
 			if err := b.library.DeleteNotebook(context.Background(), notebook.ID); err != nil {
 				b.showError(err)
@@ -398,7 +413,7 @@ func (b *browser) askDeleteNote() (screen, tea.Cmd) {
 		return b, nil
 	}
 	b.question = &confirmDialog{
-		question: fmt.Sprintf("Supprimer « %s » ?", note.Title),
+		question: b.deletionQuestion(fmt.Sprintf("Supprimer « %s » ?", note.Title)),
 		accept: func() (screen, tea.Cmd) {
 			err := b.library.DeleteNote(context.Background(), note)
 			if err != nil {
@@ -441,7 +456,11 @@ func (b *browser) changePriority() (screen, tea.Cmd) {
 		return b, nil
 	}
 	b.reloadNotes(note.ID)
-	b.showSuccess("Priorité " + priority.Label())
+	message := "Priorité " + priority.Label()
+	if b.hasMarks() {
+		message += " pour « " + note.Title + " » seulement"
+	}
+	b.showSuccess(message)
 	return b, nil
 }
 
@@ -469,6 +488,15 @@ func (b *browser) showHelp() (screen, tea.Cmd) {
 
 func (b *browser) quit() (screen, tea.Cmd) {
 	return b, tea.Quit
+}
+
+// deletionQuestion précise, quand il y a une sélection, que la suppression ne
+// la concerne pas : elle n'agit que sur l'élément courant.
+func (b *browser) deletionQuestion(question string) string {
+	if !b.hasMarks() {
+		return question
+	}
+	return strings.Replace(question, "Supprimer", "Supprimer seulement", 1)
 }
 
 func deleteNotebookQuestion(notebook core.Notebook) string {
