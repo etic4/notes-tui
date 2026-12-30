@@ -16,7 +16,9 @@ func runMake(t *testing.T, arguments ...string) (string, error) {
 		t.Skip("make n'est pas installé")
 	}
 	binary := filepath.Join(t.TempDir(), "notes")
-	command := exec.Command("make", append(arguments, "BINARY="+binary, "VERSION=essai-1")...)
+	// Make retient la dernière valeur : un argument peut changer VERSION.
+	arguments = append([]string{"BINARY=" + binary, "VERSION=essai-1"}, arguments...)
+	command := exec.Command("make", arguments...)
 	command.Dir = filepath.Join("..", "..")
 	// Les réglages d'un « make check » en cours ne doivent pas se transmettre.
 	command.Env = append(os.Environ(), "MAKEFLAGS=", "MAKELEVEL=", "MAKEOVERRIDES=")

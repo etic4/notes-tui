@@ -4,9 +4,30 @@ Application de prise de notes pour le terminal : des carnets, des notes, et une 
 
 ## Installer
 
+Pour Linux, sur x86_64 ou aarch64. **Aucune version n'est encore publiée** : d'ici là, le script s'arrête en le disant, et il faut [compiler le programme](#compiler).
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/etic4/notes-tui/main/install.sh
+less install.sh
+sh install.sh
+```
+
+Lisez le script avant de le lancer : c'est un programme venu d'Internet, qui s'exécute avec vos droits. Il n'utilise jamais `sudo` et ne modifie pas les réglages de votre shell. Le programme va dans `~/.local/bin` ; si ce dossier n'est pas dans votre `PATH`, le script affiche la ligne à ajouter.
+
+- **Mettre à jour** : relancez `sh install.sh`. Seul le programme est remplacé, et l'ancien reste en place si quelque chose échoue.
+- **Choisir une version** : `sh install.sh --version v0.1.0`.
+- **Installer ailleurs** : `PREFIX=/chemin sh install.sh` place le programme dans `/chemin/bin`. Redonnez le même `PREFIX` pour mettre à jour ou désinstaller.
+- **Désinstaller** : `sh install.sh --uninstall`. Vos notes et vos plugins restent ; le script indique où.
+
+Le script compare chaque archive à sa somme SHA-256. Cela détecte un téléchargement abîmé, **pas un dépôt compromis** : les sommes viennent du même endroit que les archives.
+
+## Compiler
+
 Il faut Go 1.27.5 ou plus récent. Aucun compilateur C n'est nécessaire.
 
 ```sh
+git clone https://github.com/etic4/notes-tui
+cd notes-tui
 make build
 ./notes
 ```
@@ -124,4 +145,18 @@ Un plugin ne s'exécute qu'avec votre accord, redemandé si son code change. **U
 ```sh
 make check
 make bench
+```
+
+## Préparer une version
+
+```sh
+make release VERSION=v0.1.0
+```
+
+Cette commande crée dans `dist` une archive par architecture et `SHA256SUMS`. Elle ne publie rien. Avec la même version de Go et les mêmes outils, le même commit donne les mêmes octets. Chaque archive contient le programme, cette documentation, les exemples de plugins et les licences des bibliothèques incluses.
+
+Le script d'installation attend ces trois fichiers dans une release GitHub dont le tag est le numéro de version. Pour l'essayer avant de publier :
+
+```sh
+NOTES_SOURCE="$PWD/dist" PREFIX=/tmp/essai sh install.sh
 ```

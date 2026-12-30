@@ -15,11 +15,14 @@ DESTDIR ?=
 # environnement : un nom avec des espaces ou des guillemets reste intact.
 export DEST ?=
 
+# Dossier où « make release » range ses archives.
+DIST ?= dist
+
 # L'application est entièrement en Go : aucun compilateur C n'est nécessaire.
 export CGO_ENABLED := 0
 
 .DEFAULT_GOAL := help
-.PHONY: help build run test bench format check install portable require-destination clean
+.PHONY: help build run test bench format check install portable require-destination release clean
 
 help: ## Afficher cette liste
 	@awk -F ':.*## ' '/^[a-z]+:.*## / { printf "  make %-9s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -74,6 +77,10 @@ require-destination:
 		echo "Indiquez le dossier de la clé, qui doit exister : make portable DEST=/chemin/de/la/cle"; \
 		exit 1; \
 	fi
+
+# Le numéro doit être donné : celui de git describe ne désigne pas une version.
+release: ## Préparer les archives d'une version : VERSION=v0.1.0
+	@sh outils/release.sh "$(if $(filter command environment,$(firstword $(origin VERSION))),$(VERSION))" "$(DIST)"
 
 clean: ## Supprimer le programme compilé
 	rm -f "$(BINARY)"
