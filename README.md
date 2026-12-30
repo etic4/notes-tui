@@ -160,3 +160,9 @@ Le script d'installation attend ces trois fichiers dans une release GitHub dont 
 ```sh
 NOTES_SOURCE="$PWD/dist" PREFIX=/tmp/essai sh install.sh
 ```
+
+## Licence
+
+Copyright © 2026 etica. Ce programme est distribué sous licence GPL-3.0 (`GPL-3.0-only`), sans aucune garantie : vous pouvez l'utiliser, le modifier et le redistribuer, à condition que les versions distribuées restent sous cette licence, avec leur code source. Le texte complet est dans [LICENSE](LICENSE).
+
+Les bibliothèques incluses gardent leurs propres licences, MIT, BSD ou MIT-0, compatibles avec la GPL-3.0. Leurs textes accompagnent chaque archive, dans `licences`.

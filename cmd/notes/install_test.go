@@ -339,7 +339,7 @@ func TestInstallingARealRelease(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, name := range []string{"notes", "README.md", "docs/plugins.md", "exemples/plugins/journal/main.lua", "licences/go.txt", "licences/github.com_yuin_gopher-lua.txt"} {
+		for _, name := range []string{"notes", "README.md", "LICENSE", "docs/plugins.md", "exemples/plugins/journal/main.lua", "licences/go.txt", "licences/github.com_yuin_gopher-lua.txt"} {
 			if !strings.Contains(string(content), "/"+name+"\n") {
 				t.Errorf("%s est absent de l'archive %s", name, architecture)
 			}
