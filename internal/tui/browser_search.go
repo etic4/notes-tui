@@ -19,16 +19,25 @@ func newReaderFromSearch(origin *searchScreen, note core.NoteSummary) (*browser,
 	b.notebookOrder = origin.back.notebookOrder
 	b.noteOrder = origin.back.noteOrder
 	b.openedFrom = origin
-	b.level = levelReader
-
-	b.reloadNotebooks(note.NotebookID)
-	b.reloadNotes(note.ID)
-	if current, exists := b.currentNote(); !exists || current.ID != note.ID {
-		return nil, core.ErrNotFound
+	if err := b.placeOn(note); err != nil {
+		return nil, err
 	}
 	b.Resize(origin.width, origin.height)
 	b.moveToFirstMatch()
 	return b, nil
+}
+
+// placeOn ouvre une note en lecture, dans le bon carnet.
+func (b *browser) placeOn(note core.NoteSummary) error {
+	b.clearMarks()
+	b.level = levelReader
+	b.readerAt.moveTo(0)
+	b.reloadNotebooks(note.NotebookID)
+	b.reloadNotes(note.ID)
+	if current, exists := b.currentNote(); !exists || current.ID != note.ID {
+		return core.ErrNotFound
+	}
+	return nil
 }
 
 // moveToFirstMatch fait défiler la note jusqu'à la première correspondance.

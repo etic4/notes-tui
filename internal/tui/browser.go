@@ -104,6 +104,9 @@ func (b *browser) showSuccess(text string) {
 	b.status = styleSuccess.Render(text)
 }
 
+// ShowNotice montre un message venu d'un plugin.
+func (b *browser) ShowNotice(text string) { b.status = text }
+
 func (b *browser) showError(err error) {
 	b.status = styleError.Render(capitalize(err.Error()))
 }

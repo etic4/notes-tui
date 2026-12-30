@@ -144,6 +144,13 @@ func (edit *editor) SaveBeforeClosing() error {
 	return edit.save()
 }
 
+// ShowNotice ne cache jamais un message de l'éditeur, comme un échec.
+func (edit *editor) ShowNotice(text string) {
+	if edit.status == "" {
+		edit.status = text
+	}
+}
+
 func (edit *editor) saveAndClose() (screen, tea.Cmd) {
 	if err := edit.save(); err != nil {
 		return edit, nil

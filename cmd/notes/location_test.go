@@ -23,9 +23,9 @@ func installProgram(t *testing.T) (directory string, executablePath func() (stri
 
 func expectDirectory(t *testing.T, requested string, executablePath func() (string, error), expected string) {
 	t.Helper()
-	directory, err := chooseDataDirectory(requested, executablePath)
-	if err != nil || directory != expected {
-		t.Errorf("dossier %q (%v), attendu %q", directory, err, expected)
+	places, err := chooseLocations(requested, executablePath)
+	if err != nil || places.data != expected {
+		t.Errorf("dossier %q (%v), attendu %q", places.data, err, expected)
 	}
 }
 
@@ -69,8 +69,35 @@ func TestPortableNameTakenByAFile(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(programDirectory, "donnees"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := chooseDataDirectory("", executablePath)
+	_, err := chooseLocations("", executablePath)
 	if err == nil || !strings.Contains(err.Error(), "n'est pas un dossier") {
 		t.Errorf("erreur inattendue : %v", err)
 	}
+}
+
+func TestPluginDirectory(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", "")
+	programDirectory, executablePath := installProgram(t)
+	expect := func(requested, expected string) {
+		t.Helper()
+		places, err := chooseLocations(requested, executablePath)
+		if err != nil || places.plugins != expected {
+			t.Errorf("plugins dans %q (%v), attendu %q", places.plugins, err, expected)
+		}
+	}
+	expect("", filepath.Join(home, ".config", "notes", "plugins"))
+	t.Setenv("XDG_CONFIG_HOME", "/reglages")
+	expect("", "/reglages/notes/plugins")
+
+	if err := os.Mkdir(filepath.Join(programDirectory, "donnees"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	expect("", filepath.Join(programDirectory, "plugins"))
+	expect("/choisi", "/reglages/notes/plugins")
+
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("HOME", "") // -dossier doit suffire, même sans dossier personnel.
+	expect("/choisi", "")
 }

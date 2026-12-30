@@ -46,12 +46,26 @@ type worker interface {
 	Pause()
 }
 
+// notifiable est un écran qui peut montrer un message venu d'un plugin.
+type notifiable interface {
+	ShowNotice(text string)
+}
+
+// Components réunit ce que l'application reçoit au démarrage.
+type Components struct {
+	Vault    Vault
+	Engine   core.SearchEngine
+	Exporter core.Exporter
+	Plugins  core.PluginHost
+}
+
 // services réunit ce dont les écrans ont besoin pour travailler.
 type services struct {
 	library        *core.Library
 	vault          Vault
 	engine         core.SearchEngine
 	exporter       core.Exporter
+	plugins        core.PluginHost
 	exportSettings *exportSettings
 }
 
@@ -61,6 +75,9 @@ type application struct {
 	current  screen
 	width    int
 	height   int
+
+	// waitingNotice attend un écran qui puisse le montrer.
+	waitingNotice string
 }
 
 // libraryOpenedMsg annonce que la phrase de passe a ouvert les données.
@@ -69,8 +86,8 @@ type libraryOpenedMsg struct {
 }
 
 // Run affiche l'application jusqu'à ce que l'utilisateur la quitte.
-func Run(ctx context.Context, vault Vault, engine core.SearchEngine, exporter core.Exporter) error {
-	app := newApplication(vault, engine, exporter)
+func Run(ctx context.Context, components Components) error {
+	app := newApplication(components)
 	_, runError := tea.NewProgram(app, tea.WithContext(ctx)).Run()
 
 	// Si le terminal a été fermé brutalement, le texte en cours est encore
@@ -84,23 +101,24 @@ func Run(ctx context.Context, vault Vault, engine core.SearchEngine, exporter co
 	return errors.Join(runError, closeError)
 }
 
-func newApplication(vault Vault, engine core.SearchEngine, exporter core.Exporter) *application {
+func newApplication(components Components) *application {
 	app := &application{services: services{
-		vault:          vault,
-		engine:         engine,
-		exporter:       exporter,
+		vault:          components.Vault,
+		engine:         components.Engine,
+		exporter:       components.Exporter,
+		plugins:        components.Plugins,
 		exportSettings: defaultExportSettings(),
 	}}
-	if vault.Exists() {
-		app.current = newUnlockForm(vault)
+	if app.vault.Exists() {
+		app.current = newUnlockForm(app.vault)
 	} else {
-		app.current = newCreationForm(vault)
+		app.current = newCreationForm(app.vault)
 	}
 	return app
 }
 
 func (app *application) close() error {
-	// Une recherche ou un export doit avoir cessé de lire la base avant sa fermeture.
+	// Une recherche, un export ou une commande doit avoir cessé de lire la base avant sa fermeture.
 	if working, isWorking := app.current.(worker); isWorking {
 		working.Pause()
 	}
@@ -111,6 +129,7 @@ func (app *application) close() error {
 	if app.library == nil {
 		return saveError
 	}
+	app.plugins.Stop()
 	return errors.Join(saveError, app.library.Close())
 }
 
@@ -127,7 +146,14 @@ func (app *application) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 
 	case libraryOpenedMsg:
 		app.library = message.library
-		return app, app.show(newBrowser(&app.services))
+		return app, tea.Batch(app.show(newBrowser(&app.services)), app.startPlugins())
+
+	case pluginsStartedMsg:
+		app.notify(consentNotice(app.plugins.Plugins()))
+
+	case pluginMessageMsg:
+		app.notify(message.text)
+		return app, app.waitForPluginMessage()
 
 	case tea.KeyPressMsg:
 		if message.String() == "ctrl+c" {
@@ -158,6 +184,7 @@ func (app *application) show(next screen) tea.Cmd {
 	}
 	app.current = next
 	app.current.Resize(app.width, app.height)
+	app.notify(app.waitingNotice)
 	if working, isWorking := app.current.(worker); isWorking {
 		return working.Resume()
 	}

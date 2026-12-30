@@ -12,6 +12,7 @@ import (
 
 	"notes-tui/internal/core"
 	"notes-tui/internal/export"
+	"notes-tui/internal/plugins"
 	"notes-tui/internal/search"
 	"notes-tui/internal/storage"
 )
@@ -54,6 +55,16 @@ func (vault *fakeVault) ChangePassphrase(current, replacement string) error {
 	return nil
 }
 
+const noPlugins = "" // Aucun dossier de plugins.
+
+func testComponents(vault Vault, pluginDirectory string) Components {
+	exporter := export.NewExporter()
+	return Components{
+		Vault: vault, Engine: search.Engine{}, Exporter: exporter,
+		Plugins: plugins.NewHost(pluginDirectory, exporter),
+	}
+}
+
 // terminal joue le rôle de l'utilisateur : il tape et regarde l'écran.
 type terminal struct {
 	t   *testing.T
@@ -61,8 +72,12 @@ type terminal struct {
 }
 
 func newTerminal(t *testing.T, width, height int) *terminal {
+	return newTerminalWithPlugins(t, width, height, noPlugins)
+}
+
+func newTerminalWithPlugins(t *testing.T, width, height int, pluginDirectory string) *terminal {
 	vault := &fakeVault{t: t, path: filepath.Join(t.TempDir(), "notes.db"), passphrase: "phrase de test"}
-	term := &terminal{t: t, app: newApplication(vault, search.Engine{}, export.NewExporter())}
+	term := &terminal{t: t, app: newApplication(testComponents(vault, pluginDirectory))}
 	t.Cleanup(func() { term.app.close() })
 	term.resize(width, height)
 	term.typeText("phrase de test")
@@ -184,7 +199,7 @@ func (term *terminal) createNotebook(name string) {
 func TestWrongPassphraseCanBeRetried(t *testing.T) {
 	term := newTerminal(t, 80, 24)
 	vault := term.app.vault
-	other := &terminal{t: t, app: newApplication(vault, search.Engine{}, export.NewExporter())}
+	other := &terminal{t: t, app: newApplication(testComponents(vault, noPlugins))}
 	defer other.app.close()
 	other.resize(80, 24)
 	other.typeText("mauvaise phrase")
@@ -198,7 +213,7 @@ func TestWrongPassphraseCanBeRetried(t *testing.T) {
 
 func TestFirstLaunchChecksThePassphrase(t *testing.T) {
 	vault := &fakeVault{t: t, path: filepath.Join(t.TempDir(), "notes.db")}
-	term := &terminal{t: t, app: newApplication(vault, search.Engine{}, export.NewExporter())}
+	term := &terminal{t: t, app: newApplication(testComponents(vault, noPlugins))}
 	defer term.app.close()
 	term.resize(80, 24)
 	term.expect("Bienvenue", "Confirmation")

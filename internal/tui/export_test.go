@@ -186,6 +186,8 @@ type slowExporter struct {
 	isDone  bool
 }
 
+func (exporter *slowExporter) Formats() []string { return []string{"markdown"} }
+
 func (exporter *slowExporter) Plan(_ context.Context, _ *core.Library, request core.ExportRequest) (core.ExportPlan, error) {
 	return core.ExportPlan{Request: request, Directory: "/dossier", Files: make([]core.PlannedFile, 3)}, nil
 }

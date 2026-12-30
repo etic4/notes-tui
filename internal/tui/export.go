@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -20,6 +21,7 @@ const progressInterval = 100 * time.Millisecond
 type exportSettings struct {
 	directory   string
 	hasMetadata bool
+	format      string // Vide : le format par défaut.
 }
 
 func defaultExportSettings() *exportSettings {
@@ -46,6 +48,8 @@ type exportDialog struct {
 	step         exportStep
 	input        textinput.Model
 	hasMetadata  bool
+	formats      []string // Le choix n'apparaît que s'il y en a plusieurs.
+	formatAt     int
 	errorMessage string
 
 	task         backgroundTask
@@ -79,7 +83,10 @@ func newExportDialog(owner *browser, request core.ExportRequest, label string) (
 	input.SetValue(owner.exportSettings.directory)
 	input.CursorEnd()
 	command := input.Focus()
+	formats := owner.exporter.Formats()
 	return &exportDialog{
+		formats:     formats,
+		formatAt:    max(0, slices.Index(formats, owner.exportSettings.format)),
 		owner:       owner,
 		request:     request,
 		label:       label,
@@ -137,6 +144,9 @@ func (question *exportDialog) updateInput(message tea.Msg) (bool, screen, tea.Cm
 		case "tab":
 			question.hasMetadata = !question.hasMetadata
 			return false, nil, nil
+		case "ctrl+t":
+			question.formatAt = (question.formatAt + 1) % len(question.formats)
+			return false, nil, nil
 		case "enter":
 			return false, nil, question.startPlanning()
 		}
@@ -150,6 +160,7 @@ func (question *exportDialog) startPlanning() tea.Cmd {
 	question.step = exportPlanning
 	question.request.Directory = question.input.Value()
 	question.request.HasMetadata = question.hasMetadata
+	question.request.Format = question.formats[question.formatAt]
 
 	library, exporter, request := question.owner.library, question.owner.exporter, question.request
 	return question.task.begin(0, func(ctx context.Context) tea.Msg {
@@ -169,6 +180,7 @@ func (question *exportDialog) receivePlan(planned exportPlannedMsg) (bool, scree
 	question.plan = planned.plan
 	question.owner.exportSettings.directory = question.input.Value()
 	question.owner.exportSettings.hasMetadata = question.hasMetadata
+	question.owner.exportSettings.format = question.request.Format
 	if planned.plan.ReplacedCount() > 0 {
 		question.step = exportConfirming
 		return false, nil, nil
@@ -286,7 +298,12 @@ func (question *exportDialog) inputView(width int) string {
 	if question.hasMetadata {
 		metadata = "oui"
 	}
-	suffix := "  " + renderHints([]hint{{"Tab", "YAML : " + metadata}})
+	hints := []hint{{"Tab", "YAML : " + metadata}}
+	if len(question.formats) > 1 {
+		format := printable(question.formats[question.formatAt])
+		hints = []hint{{"Ctrl+T", format}, {"Tab", "en-tête : " + metadata}}
+	}
+	suffix := "  " + renderHints(hints)
 	const cursorWidth = 1
 	available := width - ansiWidth(margin+prefix) - ansiWidth(suffix) - cursorWidth
 	question.input.SetWidth(max(4, available))

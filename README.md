@@ -32,7 +32,7 @@ Le mode portable existe pour Linux seulement.
 make portable DEST=/media/moi/MA_CLE
 ```
 
-Cette commande crée `notes/notes`, le programme, et `notes/donnees`, vide. Relancée sur la même clé, elle met à jour le programme sans toucher aux données.
+Cette commande crée `notes/notes`, le programme, et `notes/donnees`, vide. Relancée sur la même clé, elle met à jour le programme sans toucher aux données. Les plugins se placent dans `notes/plugins`.
 
 - **Format de la clé** : préférez exFAT. Ubuntu monte les clés FAT32 avec l'option `showexec`, qui interdit de lancer un programme sans extension `.exe`, `.com` ou `.bat` ; `make portable` le signale. ext4 convient aussi, mais les fichiers y appartiennent à un utilisateur précis : sur un autre ordinateur, ils peuvent être illisibles.
 - **Emporter des notes existantes** : fermez l'application, puis copiez ensemble `notes.db` et `notes.key` dans `notes/donnees`, tant que ce dossier est vide. Les deux copies vivent ensuite séparément : rien ne les synchronise.
@@ -55,6 +55,7 @@ Cette commande crée `notes/notes`, le programme, et `notes/donnees`, vide. Rela
 | `Espace` | Sélectionner un carnet ou une note pour l'export |
 | `x` | Exporter la sélection, sinon l'élément courant |
 | `/` | Chercher |
+| `:` | Commandes et réglages des plugins |
 | `P` | Changer de phrase de passe, depuis la liste des carnets |
 | `?` ou `F1` | Afficher l'aide |
 | `q` | Quitter |
@@ -87,6 +88,14 @@ La liste montre les 100 meilleurs résultats, un par note, et indique combien de
 
 La sélection ne sert qu'à l'export : supprimer, renommer et changer la priorité n'agissent que sur l'élément courant. Elle se vide avec `Échap`, en quittant la liste, ou après un export réussi.
 
+## Plugins
+
+Des plugins écrits en Lua peuvent ajouter des commandes, réagir aux changements et ajouter des formats d'export. Aucun n'est installé au départ. `:` montre leurs commandes, `Tab` les plugins eux-mêmes.
+
+Un plugin ne s'exécute qu'avec votre accord, redemandé si son code change. **Un plugin autorisé peut lire et modifier toutes vos notes**, mais n'a accès ni aux fichiers, ni au réseau.
+
+[docs/plugins.md](docs/plugins.md) explique comment en installer et en écrire.
+
 ## Sécurité et sauvegarde
 
 - Sauvegardez `notes.db` **et** `notes.key`, application fermée. L'un sans l'autre est inutilisable.
@@ -105,9 +114,10 @@ La sélection ne sert qu'à l'export : supprimer, renommer et changer la priorit
 | `internal/storage` | Base SQLite chiffrée et migrations |
 | `internal/search` | Recherche floue et exacte, classement |
 | `internal/export` | Noms de fichiers, Markdown et écriture |
+| `internal/plugins` | Plugins Lua : accord, isolation, fonctions offertes |
 | `internal/tui` | Écrans et touches |
 
-Quatre points d'accroche attendent les plugins : `core.EventBus`, qui annonce chaque changement et chaque export, `core.SearchEngine`, que peut remplacer un autre moteur de recherche, `Exporter.Register` dans `internal/export`, qui ajoute un format, et `actionRegistry` dans `internal/tui/actions.go`, qui relie les touches aux actions.
+`search`, `export`, `plugins` et `tui` ne dépendent que de `core`, et ne se connaissent pas entre eux.
 
 ## Vérifier
 

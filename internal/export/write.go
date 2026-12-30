@@ -51,16 +51,19 @@ func createDirectories(ctx context.Context, plan core.ExportPlan) error {
 	return nil
 }
 
-func writeNote(ctx context.Context, library *core.Library, plan core.ExportPlan, file core.PlannedFile, format Format) error {
+func writeNote(ctx context.Context, library *core.Library, plan core.ExportPlan, file core.PlannedFile, format core.ExportFormat) error {
 	note, err := library.Note(ctx, file.NoteID)
 	if err != nil {
 		return err
 	}
-	content := format.Render(Document{
+	content, err := format.Render(ctx, core.ExportDocument{
 		Note:         note,
 		NotebookName: file.NotebookName,
 		HasMetadata:  plan.Request.HasMetadata,
 	})
+	if err != nil {
+		return err
+	}
 	return writeFile(file, content)
 }
 

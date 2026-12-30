@@ -36,5 +36,9 @@ type Repository interface {
 	UpdateNotePriority(ctx context.Context, id NoteID, priority Priority) error
 	DeleteNote(ctx context.Context, id NoteID) error
 
+	LoadPluginData(ctx context.Context, plugin, key string) (value string, exists bool, err error)
+	SavePluginData(ctx context.Context, plugin, key, value string) error
+	DeletePluginData(ctx context.Context, plugin, key string) error
+
 	Close() error
 }

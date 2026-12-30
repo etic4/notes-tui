@@ -9,6 +9,7 @@ require (
 	github.com/charmbracelet/x/ansi v0.12.0
 	github.com/ncruces/go-sqlite3 v0.39.1
 	github.com/sahilm/fuzzy v0.1.3
+	github.com/yuin/gopher-lua v1.1.2
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/crypto v0.62.0
 	golang.org/x/sys v0.51.0

@@ -10,6 +10,7 @@ import (
 	"syscall"
 
 	"notes-tui/internal/export"
+	"notes-tui/internal/plugins"
 	"notes-tui/internal/search"
 	"notes-tui/internal/tui"
 )
@@ -33,11 +34,11 @@ func run() error {
 		fmt.Println("notes", version)
 		return nil
 	}
-	directory, err := chooseDataDirectory(*requestedDirectory, os.Executable)
+	places, err := chooseLocations(*requestedDirectory, os.Executable)
 	if err != nil {
 		return err
 	}
-	files, err := openDataDirectory(directory)
+	files, err := openDataDirectory(places.data)
 	if err != nil {
 		return err
 	}
@@ -45,5 +46,11 @@ func run() error {
 	// SIGHUP est envoyé quand la fenêtre du terminal se ferme.
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGHUP, syscall.SIGTERM)
 	defer stop()
-	return tui.Run(ctx, files, search.Engine{}, export.NewExporter())
+	exporter := export.NewExporter()
+	return tui.Run(ctx, tui.Components{
+		Vault:    files,
+		Engine:   search.Engine{},
+		Exporter: exporter,
+		Plugins:  plugins.NewHost(places.plugins, exporter),
+	})
 }

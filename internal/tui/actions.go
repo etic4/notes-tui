@@ -7,7 +7,8 @@ import (
 )
 
 // level indique où l'on se trouve : dans la liste des carnets, dans les notes
-// d'un carnet, dans la lecture d'une note, ou dans une recherche.
+// d'un carnet, dans la lecture d'une note, dans une recherche ou parmi les
+// plugins.
 type level int
 
 const (
@@ -15,6 +16,7 @@ const (
 	levelNotes
 	levelReader
 	levelSearch
+	levelPlugins
 )
 
 // everyLevel réunit les écrans du navigateur. Pendant une recherche, les
@@ -31,13 +33,15 @@ type action struct {
 	// selectionHint remplace hint quand des éléments sont sélectionnés.
 	selectionHint string
 	levels        []level
-	// run agit dans le navigateur, runInSearch dans une recherche.
-	run         func(*browser) (screen, tea.Cmd)
-	runInSearch func(*searchScreen) (screen, tea.Cmd)
+	// Une seule de ces fonctions est définie, selon l'écran.
+	run          func(*browser) (screen, tea.Cmd)
+	runInSearch  func(*searchScreen) (screen, tea.Cmd)
+	runInPlugins func(*pluginScreen) (screen, tea.Cmd)
 }
 
-// actionRegistry contient toutes les actions disponibles. C'est ici qu'un
-// plugin pourra ajouter les siennes.
+// actionRegistry contient toutes les actions disponibles. Les commandes des
+// plugins n'y sont pas : elles n'ont aucune touche, et se lancent depuis leur
+// propre liste.
 type actionRegistry struct {
 	actions []action
 }
@@ -137,6 +141,8 @@ func defaultActions() *actionRegistry {
 			run: (*browser).askExport},
 		action{keys: []string{"/"}, displayKeys: "/", description: "Chercher", hint: "chercher", levels: everyLevel,
 			run: (*browser).search},
+		action{keys: []string{":"}, displayKeys: ":", description: "Commandes et réglages des plugins", levels: everyLevel,
+			run: (*browser).showPlugins},
 		action{keys: []string{"?", "f1"}, displayKeys: "? F1", description: "Afficher cette aide", hint: "aide", levels: everyLevel,
 			run: (*browser).showHelp},
 		action{keys: []string{"q"}, displayKeys: "q", description: "Quitter", hint: "quitter", levels: notebooksOnly,
@@ -145,6 +151,7 @@ func defaultActions() *actionRegistry {
 			run: (*browser).quit},
 	)
 	registry.register(searchActions()...)
+	registry.register(pluginActions()...)
 	return registry
 }
 
@@ -170,5 +177,28 @@ func searchActions() []action {
 			runInSearch: (*searchScreen).showHelp},
 		{keys: []string{"esc"}, displayKeys: "Échap", description: "Quitter la recherche", hint: "retour", levels: searchOnly,
 			runInSearch: (*searchScreen).goBack},
+	}
+}
+
+// pluginActions décrit les touches de la liste des plugins.
+func pluginActions() []action {
+	pluginsOnly := []level{levelPlugins}
+	return []action{
+		{keys: []string{"up"}, displayKeys: "↑", description: "Ligne précédente", levels: pluginsOnly,
+			runInPlugins: func(p *pluginScreen) (screen, tea.Cmd) { return p.move(-1) }},
+		{keys: []string{"down"}, displayKeys: "↓", description: "Ligne suivante", levels: pluginsOnly,
+			runInPlugins: func(p *pluginScreen) (screen, tea.Cmd) { return p.move(+1) }},
+		{keys: []string{"pgup"}, displayKeys: "Page ↑", description: "Monter d'une page", levels: pluginsOnly,
+			runInPlugins: func(p *pluginScreen) (screen, tea.Cmd) { return p.move(-p.pageSize()) }},
+		{keys: []string{"pgdown"}, displayKeys: "Page ↓", description: "Descendre d'une page", levels: pluginsOnly,
+			runInPlugins: func(p *pluginScreen) (screen, tea.Cmd) { return p.move(+p.pageSize()) }},
+		{keys: []string{"enter"}, displayKeys: "Entrée", description: "Lancer la commande, autoriser ou désactiver le plugin", hint: "choisir", levels: pluginsOnly,
+			runInPlugins: (*pluginScreen).choose},
+		{keys: []string{"tab"}, displayKeys: "Tab", description: "Passer des commandes aux plugins", hint: "commandes / plugins", levels: pluginsOnly,
+			runInPlugins: (*pluginScreen).changeList},
+		{keys: []string{"f1"}, displayKeys: "F1", description: "Afficher cette aide", hint: "aide", levels: pluginsOnly,
+			runInPlugins: (*pluginScreen).showHelp},
+		{keys: []string{"esc"}, displayKeys: "Échap", description: "Interrompre la commande, ou revenir en arrière", hint: "retour", levels: pluginsOnly,
+			runInPlugins: (*pluginScreen).goBack},
 	}
 }

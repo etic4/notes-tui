@@ -48,8 +48,33 @@ func (plan ExportPlan) ReplacedCount() int {
 	return count
 }
 
+// ExportDocument est une note prête à être mise en forme.
+type ExportDocument struct {
+	Note         Note
+	NotebookName string
+	HasMetadata  bool
+}
+
+// ExportFormat transforme une note en fichier.
+type ExportFormat interface {
+	// Name identifie le format, par exemple « markdown ».
+	Name() string
+	// Extension termine le nom des fichiers, point compris.
+	Extension() string
+	// Render renvoie le contenu du fichier.
+	Render(ctx context.Context, document ExportDocument) ([]byte, error)
+}
+
+// FormatRegistry reçoit les formats ajoutés par les plugins.
+type FormatRegistry interface {
+	Register(format ExportFormat) error
+	Unregister(name string)
+}
+
 // Exporter écrit des notes dans des fichiers.
 type Exporter interface {
+	// Formats renvoie les noms des formats. Le premier est celui par défaut.
+	Formats() []string
 	// Plan prépare la liste des fichiers, sans rien écrire.
 	Plan(ctx context.Context, library *Library, request ExportRequest) (ExportPlan, error)
 	// Write écrit les fichiers prévus et renvoie leur nombre, même en cas
@@ -59,7 +84,7 @@ type Exporter interface {
 
 // ReportExport prévient les abonnés qu'un export a réussi.
 func (library *Library) ReportExport(plan ExportPlan) {
-	library.Events.publish(Event{
+	library.publish(Event{
 		Kind:      EventNotesExported,
 		Directory: plan.Directory,
 		FileCount: len(plan.Files),

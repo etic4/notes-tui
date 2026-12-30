@@ -10,15 +10,30 @@ import (
 // Library réunit toutes les actions possibles sur les carnets et les notes.
 // Elle vérifie les données, puis confie leur conservation au Repository.
 type Library struct {
-	Events EventBus
+	Events *EventBus
 
 	repository Repository
 	now        func() time.Time
+	// isPlugin marque les changements comme venant d'un plugin.
+	isPlugin bool
 }
 
 // NewLibrary crée une bibliothèque au-dessus d'un stockage.
 func NewLibrary(repository Repository) *Library {
-	return &Library{repository: repository, now: time.Now}
+	return &Library{Events: &EventBus{}, repository: repository, now: time.Now}
+}
+
+// ForPlugins renvoie la même bibliothèque, dont les changements sont annoncés
+// comme venant d'un plugin.
+func (library *Library) ForPlugins() *Library {
+	copied := *library
+	copied.isPlugin = true
+	return &copied
+}
+
+func (library *Library) publish(event Event) {
+	event.FromPlugin = library.isPlugin
+	library.Events.publish(event)
 }
 
 // Close ferme le stockage.
@@ -42,7 +57,7 @@ func (library *Library) CreateNotebook(ctx context.Context, name string) (Notebo
 	if err != nil {
 		return 0, err
 	}
-	library.Events.publish(Event{Kind: EventNotebookCreated, NotebookID: id})
+	library.publish(Event{Kind: EventNotebookCreated, NotebookID: id})
 	return id, nil
 }
 
@@ -56,7 +71,7 @@ func (library *Library) RenameNotebook(ctx context.Context, id NotebookID, name 
 	if err != nil {
 		return err
 	}
-	library.Events.publish(Event{Kind: EventNotebookRenamed, NotebookID: id})
+	library.publish(Event{Kind: EventNotebookRenamed, NotebookID: id})
 	return nil
 }
 
@@ -65,7 +80,7 @@ func (library *Library) DeleteNotebook(ctx context.Context, id NotebookID) error
 	if err := library.repository.DeleteNotebook(ctx, id); err != nil {
 		return err
 	}
-	library.Events.publish(Event{Kind: EventNotebookDeleted, NotebookID: id})
+	library.publish(Event{Kind: EventNotebookDeleted, NotebookID: id})
 	return nil
 }
 
@@ -124,7 +139,7 @@ func (library *Library) CreateNote(ctx context.Context, notebookID NotebookID, t
 	if err != nil {
 		return 0, err
 	}
-	library.Events.publish(Event{Kind: EventNoteCreated, NotebookID: notebookID, NoteID: id})
+	library.publish(Event{Kind: EventNoteCreated, NotebookID: notebookID, NoteID: id})
 	return id, nil
 }
 
@@ -148,7 +163,7 @@ func (library *Library) SaveNote(ctx context.Context, id NoteID, title, body str
 	if err := library.repository.UpdateNoteContent(ctx, note); err != nil {
 		return err
 	}
-	library.Events.publish(Event{Kind: EventNoteUpdated, NotebookID: note.NotebookID, NoteID: id})
+	library.publish(Event{Kind: EventNoteUpdated, NotebookID: note.NotebookID, NoteID: id})
 	return nil
 }
 
@@ -161,7 +176,7 @@ func (library *Library) SetNotePriority(ctx context.Context, note NoteSummary, p
 	if err := library.repository.UpdateNotePriority(ctx, note.ID, priority); err != nil {
 		return err
 	}
-	library.Events.publish(Event{Kind: EventNoteUpdated, NotebookID: note.NotebookID, NoteID: note.ID})
+	library.publish(Event{Kind: EventNoteUpdated, NotebookID: note.NotebookID, NoteID: note.ID})
 	return nil
 }
 
@@ -170,6 +185,21 @@ func (library *Library) DeleteNote(ctx context.Context, note NoteSummary) error 
 	if err := library.repository.DeleteNote(ctx, note.ID); err != nil {
 		return err
 	}
-	library.Events.publish(Event{Kind: EventNoteDeleted, NotebookID: note.NotebookID, NoteID: note.ID})
+	library.publish(Event{Kind: EventNoteDeleted, NotebookID: note.NotebookID, NoteID: note.ID})
 	return nil
+}
+
+// PluginData lit une valeur conservée pour un plugin.
+func (library *Library) PluginData(ctx context.Context, plugin, key string) (value string, exists bool, err error) {
+	return library.repository.LoadPluginData(ctx, plugin, key)
+}
+
+// SetPluginData conserve une valeur pour un plugin.
+func (library *Library) SetPluginData(ctx context.Context, plugin, key, value string) error {
+	return library.repository.SavePluginData(ctx, plugin, key, value)
+}
+
+// DeletePluginData efface une valeur conservée pour un plugin.
+func (library *Library) DeletePluginData(ctx context.Context, plugin, key string) error {
+	return library.repository.DeletePluginData(ctx, plugin, key)
 }

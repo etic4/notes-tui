@@ -220,6 +220,9 @@ func (search *searchScreen) refreshPreview() {
 	search.preview = indent(layoutAroundMatch(note, highlights, previewTextWidth(search.width), search.rows()))
 }
 
+// ShowNotice montre un message venu d'un plugin.
+func (search *searchScreen) ShowNotice(text string) { search.status = text }
+
 func (search *searchScreen) showError(err error) {
 	search.status = styleError.Render(printable(capitalize(err.Error())))
 }

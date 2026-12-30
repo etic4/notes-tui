@@ -71,7 +71,7 @@ func chooseNotebooks(ctx context.Context, library *core.Library, ids []core.Note
 
 // planNotes prévoit les notes choisies d'un carnet, directement dans le
 // dossier de destination.
-func planNotes(ctx context.Context, library *core.Library, plan *core.ExportPlan, notebooks []namedNotebook, format Format) error {
+func planNotes(ctx context.Context, library *core.Library, plan *core.ExportPlan, notebooks []namedNotebook, format core.ExportFormat) error {
 	if len(notebooks) != 1 {
 		return errors.New("les notes à exporter doivent venir d'un seul carnet")
 	}
@@ -95,7 +95,7 @@ func planNotes(ctx context.Context, library *core.Library, plan *core.ExportPlan
 }
 
 // planNotebooks prévoit un dossier par carnet.
-func planNotebooks(ctx context.Context, library *core.Library, plan *core.ExportPlan, notebooks []namedNotebook, format Format) error {
+func planNotebooks(ctx context.Context, library *core.Library, plan *core.ExportPlan, notebooks []namedNotebook, format core.ExportFormat) error {
 	for _, notebook := range notebooks {
 		directory := filepath.Join(plan.Directory, notebook.directoryName)
 		files, err := planFiles(ctx, library, notebook, directory, format)
@@ -110,7 +110,7 @@ func planNotebooks(ctx context.Context, library *core.Library, plan *core.Export
 
 // planFiles nomme toutes les notes d'un carnet, dans l'ordre de leur création.
 // Une nouvelle note ne change donc jamais le nom des précédentes.
-func planFiles(ctx context.Context, library *core.Library, notebook namedNotebook, directory string, format Format) ([]core.PlannedFile, error) {
+func planFiles(ctx context.Context, library *core.Library, notebook namedNotebook, directory string, format core.ExportFormat) ([]core.PlannedFile, error) {
 	notes, err := library.Notes(ctx, core.NoteQuery{NotebookID: notebook.ID})
 	if err != nil {
 		return nil, err

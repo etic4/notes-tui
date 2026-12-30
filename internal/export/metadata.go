@@ -6,10 +6,12 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"notes-tui/internal/core"
 )
 
 // writeMetadata écrit un en-tête YAML, que lisent Obsidian, Hugo ou Pandoc.
-func writeMetadata(content *bytes.Buffer, document Document) {
+func writeMetadata(content *bytes.Buffer, document core.ExportDocument) {
 	note := document.Note
 	content.WriteString("---\n")
 	fmt.Fprintf(content, "title: %s\n", quoteYAML(note.Title))

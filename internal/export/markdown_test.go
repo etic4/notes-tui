@@ -1,6 +1,7 @@
 package export
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -15,7 +16,9 @@ func renderNote(title, body string, hasMetadata bool) string {
 	note := core.Note{Body: body, NoteSummary: core.NoteSummary{
 		Title: title, Priority: core.PriorityHigh, CreatedAt: date, UpdatedAt: date.Add(time.Hour),
 	}}
-	return string(Markdown{}.Render(Document{Note: note, NotebookName: title, HasMetadata: hasMetadata}))
+	document := core.ExportDocument{Note: note, NotebookName: title, HasMetadata: hasMetadata}
+	content, _ := Markdown{}.Render(context.Background(), document)
+	return string(content)
 }
 
 func TestHeadingAndFinalNewline(t *testing.T) {

@@ -248,9 +248,16 @@ func TestHomeDirectoryIsUnderstood(t *testing.T) {
 // titleOnly est un format minimal, comme un plugin pourrait en ajouter.
 type titleOnly struct{}
 
-func (titleOnly) Name() string                    { return "titre" }
-func (titleOnly) Extension() string               { return ".txt" }
-func (titleOnly) Render(document Document) []byte { return []byte(document.Note.Title) }
+func (titleOnly) Name() string      { return "titre" }
+func (titleOnly) Extension() string { return ".txt" }
+func (titleOnly) Render(_ context.Context, document core.ExportDocument) ([]byte, error) {
+	return []byte(document.Note.Title), nil
+}
+
+type badExtension struct{ titleOnly }
+
+func (badExtension) Name() string      { return "piège" }
+func (badExtension) Extension() string { return "/../x" }
 
 func TestAnotherFormatCanBeRegistered(t *testing.T) {
 	f := newFixture(t)
@@ -262,6 +269,9 @@ func TestAnotherFormatCanBeRegistered(t *testing.T) {
 	if err := exporter.Register(titleOnly{}); err == nil {
 		t.Error("un format enregistré deux fois est accepté")
 	}
+	if err := exporter.Register(badExtension{}); err == nil {
+		t.Error("une extension dangereuse est acceptée")
+	}
 	request := core.ExportRequest{NotebookIDs: []core.NotebookID{notebookID}, Directory: f.destination, Format: "titre"}
 	plan, err := exporter.Plan(context.Background(), f.library, request)
 	if err != nil {
@@ -272,6 +282,11 @@ func TestAnotherFormatCanBeRegistered(t *testing.T) {
 	}
 	if f.read("Carnet/Un.txt") != "Un" {
 		t.Error("contenu inattendu")
+	}
+	exporter.Unregister("titre")
+	exporter.Unregister("markdown") // Celui-ci reste toujours.
+	if formats := exporter.Formats(); !slices.Equal(formats, []string{"markdown"}) {
+		t.Errorf("formats restants : %v", formats)
 	}
 }
 

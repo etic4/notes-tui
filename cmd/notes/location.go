@@ -7,12 +7,23 @@ import (
 	"path/filepath"
 )
 
-// portableDirectoryName est le dossier qui rend l'application portable, quand
-// il se trouve à côté du programme.
-const portableDirectoryName = "donnees"
+const (
+	// portableDirectoryName est le dossier qui rend l'application portable,
+	// quand il se trouve à côté du programme.
+	portableDirectoryName = "donnees"
+	// pluginDirectoryName contient un dossier par plugin.
+	pluginDirectoryName = "plugins"
+)
 
-// chooseDataDirectory est le seul endroit qui décide où sont les données.
-// Dans l'ordre :
+// locations réunit les dossiers de l'application.
+type locations struct {
+	data    string
+	plugins string // Vide si aucun dossier ne convient : il n'y a pas de plugins.
+}
+
+// chooseLocations est le seul endroit qui décide où sont les données et les
+// plugins. Pour les données,
+// dans l'ordre :
 //
 //  1. le dossier donné par -dossier ;
 //  2. le dossier « donnees » à côté du vrai programme, s'il existe : c'est le
@@ -23,18 +34,36 @@ const portableDirectoryName = "donnees"
 //
 // Une mise à jour remplace le programme et rien d'autre : aucune de ces règles
 // ne dépend de la version ni de la façon dont le programme a été installé.
-func chooseDataDirectory(requested string, executablePath func() (string, error)) (string, error) {
+//
+// Les plugins sont à côté du programme en mode portable, sinon dans
+// $XDG_CONFIG_HOME/notes/plugins ou ~/.config/notes/plugins.
+func chooseLocations(requested string, executablePath func() (string, error)) (locations, error) {
 	if requested != "" {
-		return requested, nil
+		return locations{data: requested, plugins: usualPluginDirectory()}, nil
 	}
 	portable, isPortable, err := findPortableDirectory(executablePath)
 	if err != nil {
-		return "", fmt.Errorf("dossier des données : %w (l'option -dossier permet de le choisir)", err)
+		return locations{}, fmt.Errorf("dossier des données : %w (l'option -dossier permet de le choisir)", err)
 	}
 	if isPortable {
-		return portable, nil
+		beside := filepath.Join(filepath.Dir(portable), pluginDirectoryName)
+		return locations{data: portable, plugins: beside}, nil
 	}
-	return usualDataDirectory()
+	data, err := usualDataDirectory()
+	return locations{data: data, plugins: usualPluginDirectory()}, err
+}
+
+// usualPluginDirectory renvoie un chemin vide si le dossier personnel est
+// inconnu : l'application marche alors sans plugins.
+func usualPluginDirectory() string {
+	if configHome := os.Getenv("XDG_CONFIG_HOME"); filepath.IsAbs(configHome) {
+		return filepath.Join(configHome, "notes", pluginDirectoryName)
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".config", "notes", pluginDirectoryName)
 }
 
 func findPortableDirectory(executablePath func() (string, error)) (string, bool, error) {

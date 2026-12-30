@@ -2,18 +2,22 @@ package export
 
 import (
 	"bytes"
+	"context"
 	"strings"
+
+	"notes-tui/internal/core"
 )
 
 // Markdown écrit le titre, puis le contenu tel quel.
 type Markdown struct{}
 
-var _ Format = Markdown{}
+var _ core.ExportFormat = Markdown{}
 
 func (Markdown) Name() string      { return "markdown" }
 func (Markdown) Extension() string { return ".md" }
 
-func (Markdown) Render(document Document) []byte {
+// Render ne peut pas échouer.
+func (Markdown) Render(_ context.Context, document core.ExportDocument) ([]byte, error) {
 	var content bytes.Buffer
 	if document.HasMetadata {
 		writeMetadata(&content, document)
@@ -29,7 +33,7 @@ func (Markdown) Render(document Document) []byte {
 	if body != "" {
 		content.WriteString(body + "\n")
 	}
-	return content.Bytes()
+	return content.Bytes(), nil
 }
 
 // startsWithMainHeading indique que le contenu a déjà son titre de niveau 1,
