@@ -7,9 +7,11 @@ Application de prise de notes pour le terminal : des carnets, des notes, et une 
 Il faut Go 1.27.5 ou plus récent. Aucun compilateur C n'est nécessaire.
 
 ```sh
-CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o notes ./cmd/notes
+make build
 ./notes
 ```
+
+`make install` place le programme dans `~/.local/bin`. `make` seul affiche toutes les commandes.
 
 Les données sont dans `~/.local/share/notes`, ou dans le dossier donné par `-dossier`.
 
@@ -54,6 +56,6 @@ Deux points d'accroche attendent les plugins : `core.EventBus`, qui annonce chaq
 ## Vérifier
 
 ```sh
-go test ./...
-go test -run xxx -bench . ./internal/storage
+make check
+make bench
 ```
