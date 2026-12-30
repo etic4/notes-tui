@@ -464,7 +464,7 @@ func (b *browser) changePassphrase() (screen, tea.Cmd) {
 }
 
 func (b *browser) showHelp() (screen, tea.Cmd) {
-	return newHelpScreen(b, b.actions, b.level), nil
+	return newHelpScreen(b, b.actions, b.level, b.vault.Location()), nil
 }
 
 func (b *browser) quit() (screen, tea.Cmd) {

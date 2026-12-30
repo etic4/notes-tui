@@ -13,7 +13,32 @@ make build
 
 `make install` place le programme dans `~/.local/bin`. `make` seul affiche toutes les commandes.
 
-Les données sont dans `~/.local/share/notes`, ou dans le dossier donné par `-dossier`.
+Pour préparer un paquet, `make install` accepte `PREFIX`, `DESTDIR` et `VERSION` : `make install DESTDIR=/tmp/paquet PREFIX=/usr VERSION=1.0`. `notes -version` affiche ce numéro. Une mise à jour ne remplace que le programme, jamais les données.
+
+## Où sont les données
+
+L'aide (`?`) affiche le dossier utilisé. C'est, dans l'ordre :
+
+1. celui donné par `-dossier` ;
+2. `donnees`, à côté du programme, si ce dossier existe : c'est le mode portable ;
+3. `$XDG_DATA_HOME/notes`, si cette variable est définie ;
+4. `~/.local/share/notes`.
+
+## Sur une clé USB
+
+Le mode portable existe pour Linux seulement.
+
+```sh
+make portable DEST=/media/moi/MA_CLE
+```
+
+Cette commande crée `notes/notes`, le programme, et `notes/donnees`, vide. Relancée sur la même clé, elle met à jour le programme sans toucher aux données.
+
+- **Format de la clé** : préférez exFAT. Ubuntu monte les clés FAT32 avec l'option `showexec`, qui interdit de lancer un programme sans extension `.exe`, `.com` ou `.bat` ; `make portable` le signale. ext4 convient aussi, mais les fichiers y appartiennent à un utilisateur précis : sur un autre ordinateur, ils peuvent être illisibles.
+- **Emporter des notes existantes** : fermez l'application, puis copiez ensemble `notes.db` et `notes.key` dans `notes/donnees`, tant que ce dossier est vide. Les deux copies vivent ensuite séparément : rien ne les synchronise.
+- **Retirer la clé** : quittez l'application, puis éjectez la clé depuis le gestionnaire de fichiers avant de la débrancher.
+- **Sauvegarder** : gardez ailleurs une copie de `notes.db` et de `notes.key`. Une clé USB se perd et s'use.
+- **Clé perdue** : seule la phrase de passe protège alors vos notes, et celui qui trouve la clé peut essayer autant de phrases qu'il veut. Choisissez-la longue.
 
 ## Touches
 
@@ -58,7 +83,7 @@ La liste montre les 100 meilleurs résultats, un par note, et indique combien de
 
 | Paquet | Rôle |
 | --- | --- |
-| `cmd/notes` | Démarrage et assemblage |
+| `cmd/notes` | Démarrage, choix du dossier des données et assemblage |
 | `internal/core` | Carnets, notes, tris et événements |
 | `internal/vault` | Phrase de passe et `notes.key` |
 | `internal/storage` | Base SQLite chiffrée et migrations |

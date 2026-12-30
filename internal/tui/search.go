@@ -290,5 +290,5 @@ func (search *searchScreen) goBack() (screen, tea.Cmd) {
 }
 
 func (search *searchScreen) showHelp() (screen, tea.Cmd) {
-	return newHelpScreen(search, search.actions, levelSearch), nil
+	return newHelpScreen(search, search.actions, levelSearch, search.back.vault.Location()), nil
 }

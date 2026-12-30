@@ -4,22 +4,24 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
-// helpScreen montre les touches utilisables là où l'on se trouvait.
+// helpScreen montre le dossier des données et les touches utilisables là où l'on se trouvait.
 type helpScreen struct {
 	back          screen
+	location      string // Dossier des données.
+	keyLines      []string
 	lines         []string
 	selected      selection
 	width, height int
 }
 
-func newHelpScreen(back screen, actions *actionRegistry, current level) *helpScreen {
+func newHelpScreen(back screen, actions *actionRegistry, current level, location string) *helpScreen {
 	const keyColumnWidth = 10
-	help := &helpScreen{back: back}
+	help := &helpScreen{back: back, location: location}
 	for _, item := range actions.actions {
 		for _, availableLevel := range item.levels {
 			if availableLevel == current {
 				key := styleKey.Render(fit(item.displayKeys, keyColumnWidth))
-				help.lines = append(help.lines, key+item.description)
+				help.keyLines = append(help.keyLines, key+item.description)
 			}
 		}
 	}
@@ -28,6 +30,9 @@ func newHelpScreen(back screen, actions *actionRegistry, current level) *helpScr
 
 func (help *helpScreen) Resize(width, height int) {
 	help.width, help.height = width, height
+	help.lines = wrapLines("Vos données : "+help.location, max(1, width-2), 0)
+	help.lines = append(help.lines, "")
+	help.lines = append(help.lines, help.keyLines...)
 	help.selected.count = max(1, len(help.lines)-bodyHeight(height)+1)
 	help.selected.setHeight(1)
 }

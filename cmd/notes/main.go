@@ -7,12 +7,14 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"syscall"
 
 	"notes-tui/internal/search"
 	"notes-tui/internal/tui"
 )
+
+// version est remplacée à la compilation par le Makefile.
+var version = "dev"
 
 func main() {
 	if err := run(); err != nil {
@@ -22,17 +24,19 @@ func main() {
 }
 
 func run() error {
-	directory := flag.String("dossier", "", "dossier des données (par défaut ~/.local/share/notes)")
+	requestedDirectory := flag.String("dossier", "", "dossier des données (par défaut « donnees » à côté du programme s'il existe, sinon ~/.local/share/notes)")
+	showsVersion := flag.Bool("version", false, "afficher la version")
 	flag.Parse()
 
-	if *directory == "" {
-		defaultDirectory, err := defaultDataDirectory()
-		if err != nil {
-			return err
-		}
-		*directory = defaultDirectory
+	if *showsVersion {
+		fmt.Println("notes", version)
+		return nil
 	}
-	files, err := openDataDirectory(*directory)
+	directory, err := chooseDataDirectory(*requestedDirectory, os.Executable)
+	if err != nil {
+		return err
+	}
+	files, err := openDataDirectory(directory)
 	if err != nil {
 		return err
 	}
@@ -41,17 +45,4 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGHUP, syscall.SIGTERM)
 	defer stop()
 	return tui.Run(ctx, files, search.Engine{})
-}
-
-// defaultDataDirectory suit l'usage de Linux : XDG_DATA_HOME s'il est défini,
-// sinon ~/.local/share.
-func defaultDataDirectory() (string, error) {
-	if dataHome := os.Getenv("XDG_DATA_HOME"); filepath.IsAbs(dataHome) {
-		return filepath.Join(dataHome, "notes"), nil
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(home, ".local", "share", "notes"), nil
 }

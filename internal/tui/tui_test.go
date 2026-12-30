@@ -206,6 +206,12 @@ func TestNotebookAndNoteLifecycle(t *testing.T) {
 	term.expect("Aucun carnet")
 }
 
+func TestHelpShowsWhereTheDataIs(t *testing.T) {
+	term := newTerminal(t, 80, 24)
+	term.press("?")
+	term.expect("Vos données : /tmp/notes", "Créer un carnet")
+}
+
 func TestDuplicateNotebookKeepsTheQuestionOpen(t *testing.T) {
 	term := newTerminal(t, 100, 24)
 	term.createNotebook("Travail")
