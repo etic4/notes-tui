@@ -4,7 +4,7 @@ Application de prise de notes pour le terminal : des carnets, des notes, et une 
 
 ## Installer
 
-Pour Linux, sur x86_64 ou aarch64. **Aucune version n'est encore publiée** : d'ici là, le script s'arrête en le disant, et il faut [compiler le programme](#compiler).
+Pour Linux, sur x86_64 ou aarch64. Vous pouvez aussi [compiler le programme](#compiler).
 
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/etic4/notes-tui/main/install.sh
